@@ -21,7 +21,8 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
-import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.Bitmap
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
@@ -62,8 +63,8 @@ class MainActivity : Activity() {
     private lateinit var appList: LinearLayout
     private lateinit var dock: LinearLayout
     private var keyboardOpen = false
-    // Icono de una tinta de cada app (clave de la app); null si no lo trae.
-    private var monoIcons: Map<String, Drawable.ConstantState?> = emptyMap()
+    // Icono minimalista de cada app (clave de la app): dibujo blanco, o null para usar la inicial.
+    private var glyphs: Map<String, Bitmap?> = emptyMap()
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = loadApps()
@@ -311,14 +312,13 @@ class MainActivity : Activity() {
                 contentDescription = app.label
             }
         }
-        // El icono «temático» de una tinta que traen muchas apps (Android 13 o posterior).
-        val mono = if (Build.VERSION.SDK_INT >= 33 && icon is AdaptiveIconDrawable) icon.monochrome else null
         val circle = rounded(0x1FFFFFFF, 28, Ui.GLASS_BORDER)
-        if (mono != null) {
+        val glyph = glyphs[app.key]
+        if (glyph != null) {
             return ImageView(this).apply {
-                // La capa mide 108 dp con el dibujo en el centro: se amplía para que llene el círculo.
-                setImageDrawable(InsetDrawable(mono.mutate().apply { setTint(Ui.TEXT) }, -0.14f))
-                scaleType = ImageView.ScaleType.FIT_XY
+                setImageDrawable(BitmapDrawable(resources, glyph).apply { setTint(Ui.TEXT) })
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setPadding(dp(15), dp(15), dp(15), dp(15))
                 background = circle
                 contentDescription = app.label
             }
@@ -447,17 +447,11 @@ class MainActivity : Activity() {
     private fun loadApps() {
         Thread {
             val loaded = store.loadInstalledApps()
-            val mono = if (Build.VERSION.SDK_INT >= 33) loaded.associate { app ->
-                app.key to try {
-                    (packageManager.getActivityIcon(app.component) as? AdaptiveIconDrawable)
-                        ?.monochrome?.constantState
-                } catch (e: Exception) {
-                    null
-                }
-            } else emptyMap()
+            val pack = IconPack.load(this, store.iconPack)
+            val made = loaded.associate { it.key to MinimalIcons.make(packageManager, it.component, pack) }
             runOnUiThread {
                 apps = loaded
-                monoIcons = mono
+                glyphs = made
                 fillDock()
                 refresh()
             }
@@ -584,13 +578,11 @@ class MainActivity : Activity() {
         }
     })
 
-    /** Icono pequeño de una tinta, en blanco; si la app no lo trae, su inicial en un círculo. */
+    /** Icono minimalista pequeño, en blanco; si no se pudo hacer, la inicial en un círculo. */
     private fun listIcon(app: AppEntry): Drawable {
-        val mono = monoIcons[app.key]?.newDrawable(resources)?.mutate()
-        if (mono != null) {
-            mono.setTint(Ui.TEXT_SECONDARY)
-            // La capa mide 108 dp con el dibujo en el centro: se amplía para que se vea a buen tamaño.
-            return InsetDrawable(mono, -0.36f)
+        val glyph = glyphs[app.key]
+        if (glyph != null) {
+            return InsetDrawable(BitmapDrawable(resources, glyph).apply { setTint(Ui.TEXT_SECONDARY) }, 0.12f)
         }
         return LetterDrawable(app.label.trim().take(1).uppercase(), font(500), Ui.TEXT_SECONDARY, dpf(1.2f))
     }
@@ -697,25 +689,77 @@ class MainActivity : Activity() {
     /** Menú del icono de CLauncher. */
     private fun showLauncherMenu() {
         val options = arrayOf(
-            getString(R.string.hidden_apps),
-            getString(if (store.minimalIcons) R.string.icons_minimal else R.string.icons_original),
-            getString(if (store.listIcons) R.string.list_icons_on else R.string.list_icons_off),
-            getString(R.string.settings_home)
+            getString(R.string.hidden_apps), getString(R.string.settings), getString(R.string.settings_home)
         )
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setItems(options) { _, which ->
                 when (which) {
                     0 -> showHiddenAppsDialog()
-                    1 -> {
+                    1 -> showSettings()
+                    2 -> startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+                }
+            }
+            .show()
+    }
+
+    /** Configuración: de momento, solo «Iconos». Aquí irán más apartados. */
+    private fun showSettings() {
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(R.string.settings)
+            .setItems(arrayOf(getString(R.string.settings_icons))) { _, _ -> showIconSettings() }
+            .setNegativeButton(R.string.close, null)
+            .show()
+    }
+
+    /** Opciones de iconos; cada una cambia al tocarla y el diálogo se vuelve a abrir al día. */
+    private fun showIconSettings() {
+        val packName = store.iconPack?.let { IconPack.installed(this)[it] } ?: getString(R.string.icon_pack_none)
+        val options = arrayOf(
+            getString(if (store.minimalIcons) R.string.icons_minimal else R.string.icons_original),
+            getString(if (store.listIcons) R.string.list_icons_on else R.string.list_icons_off),
+            getString(R.string.icon_pack_current, packName)
+        )
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(R.string.settings_icons)
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> {
                         store.minimalIcons = !store.minimalIcons
                         fillDock()
+                        showIconSettings()
                     }
-                    2 -> {
+                    1 -> {
                         store.listIcons = !store.listIcons
                         refresh()
+                        showIconSettings()
                     }
-                    3 -> startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+                    2 -> chooseIconPack()
                 }
+            }
+            .setNegativeButton(R.string.back) { _, _ -> showSettings() }
+            .show()
+    }
+
+    /** Elegir un paquete de iconos instalado, o ninguno. */
+    private fun chooseIconPack() {
+        val packs = IconPack.installed(this).entries.sortedBy { it.value.lowercase() }
+        if (packs.isEmpty()) {
+            AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(R.string.icon_pack)
+                .setMessage(R.string.icon_pack_help)
+                .setPositiveButton(android.R.string.ok) { _, _ -> showIconSettings() }
+                .show()
+            return
+        }
+        val names = listOf(getString(R.string.icon_pack_none)) + packs.map { it.value }
+        val current = packs.indexOfFirst { it.key == store.iconPack } + 1
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(R.string.icon_pack)
+            .setSingleChoiceItems(names.toTypedArray(), current) { dialog, i ->
+                store.iconPack = if (i == 0) null else packs[i - 1].key
+                dialog.dismiss()
+                loadApps()   // vuelve a hacer los iconos con el paquete nuevo
+                showIconSettings()
             }
             .show()
     }

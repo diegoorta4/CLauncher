@@ -77,8 +77,13 @@ class AppStore(private val context: Context) {
 
     /** Icono minimalista a la derecha de cada app de la lista. */
     var listIcons: Boolean
-        get() = prefs.getBoolean(KEY_LIST_ICONS, false)
+        get() = prefs.getBoolean(KEY_LIST_ICONS, true)
         set(value) = prefs.edit().putBoolean(KEY_LIST_ICONS, value).apply()
+
+    /** Paquete de iconos elegido (nombre del paquete), o null para ninguno. */
+    var iconPack: String?
+        get() = prefs.getString(KEY_ICON_PACK, null)
+        set(value) = prefs.edit().putString(KEY_ICON_PACK, value).apply()
 
     /** Dock de partida: teléfono, Chrome, WhatsApp y cámara; null si no está instalada. */
     fun defaultDock(apps: List<AppEntry>): List<AppEntry?> {
@@ -207,6 +212,7 @@ class AppStore(private val context: Context) {
         const val KEY_DOCK = "dock"
         const val KEY_MINIMAL_ICONS = "minimal_icons"
         const val KEY_LIST_ICONS = "list_icons"
+        const val KEY_ICON_PACK = "icon_pack"
         const val DOCK_SIZE = 4
         const val USAGE_DAYS = 7
     }

@@ -19,7 +19,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 - Estrella a la derecha de las apps favoritas, también en la tarjeta de favoritas.
 - Dock fijo abajo con 4 huecos de apps. De partida: teléfono, Chrome, WhatsApp y cámara. Tocar abre la app; mantener pulsado permite cambiarla, quitarla o ver su información; un hueco vacío muestra «+» para elegir app. Se esconde al buscar o con el teclado abierto.
 - Iconos del dock minimalistas: blancos, de una tinta, sobre círculos de cristal (el icono temático de cada app; si no lo tiene, su inicial). Se puede volver a los originales desde el menú de CLauncher.
-- Opción «Iconos en la lista» (menú de CLauncher, desactivada de partida): icono minimalista pequeño a la derecha de cada app, después de la estrella; sin icono de una tinta, la inicial en un círculo fino.
+- Iconos minimalistas también en la lista, a la derecha de cada app (después de la estrella).
+- Las apps sin icono temático tienen igualmente su icono minimalista: CLauncher separa el dibujo del fondo del icono original y lo pasa a blanco. Si no se puede (o es un logo muy alargado), sale la inicial en un círculo fino.
+- Paquetes de iconos de Google Play (formato ADW/Nova): si se elige uno, sus iconos se usan en blanco.
+- Configuración en el menú de CLauncher, con el apartado «Iconos»: estilo del dock, iconos en la lista y paquete de iconos.
 
 ## [0.1.0] - 2026-12-16
 

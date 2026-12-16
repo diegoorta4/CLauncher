@@ -28,4 +28,12 @@
     <string name="icons_original">Iconos del dock: originales</string>
     <string name="list_icons_on">Iconos en la lista: sí</string>
     <string name="list_icons_off">Iconos en la lista: no</string>
+    <string name="settings">Configuración</string>
+    <string name="settings_icons">Iconos</string>
+    <string name="close">Cerrar</string>
+    <string name="back">Atrás</string>
+    <string name="icon_pack">Paquete de iconos</string>
+    <string name="icon_pack_none">Ninguno</string>
+    <string name="icon_pack_current">Paquete de iconos: %1$s</string>
+    <string name="icon_pack_help">No tienes ningún paquete de iconos instalado. Busca en Google Play «white icon pack» o «line icon pack»: los hay gratis. Cuando lo instales, elígelo aquí y CLauncher usará sus iconos, en blanco.</string>
 </resources>

@@ -29,4 +29,12 @@
     <string name="icons_original">Dock icons: original</string>
     <string name="list_icons_on">Icons in the list: on</string>
     <string name="list_icons_off">Icons in the list: off</string>
+    <string name="settings">Settings</string>
+    <string name="settings_icons">Icons</string>
+    <string name="close">Close</string>
+    <string name="back">Back</string>
+    <string name="icon_pack">Icon pack</string>
+    <string name="icon_pack_none">None</string>
+    <string name="icon_pack_current">Icon pack: %1$s</string>
+    <string name="icon_pack_help">You have no icon packs installed. Search Google Play for \"white icon pack\" or \"line icon pack\": there are free ones. Once installed, choose it here and CLauncher will use its icons, in white.</string>
 </resources>
