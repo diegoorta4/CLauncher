@@ -13,6 +13,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 - Letra Inter (SIL Open Font License 1.1) en toda la app.
 - El botón de CLauncher de arriba a la derecha pasa a ser la «C» con punto en trazo blanco, sobre cristal como el buscador.
 - La fecha también va fija de fondo, como la hora: se sigue viendo al recorrer la lista.
+- Menús al estilo del iPhone: el del botón de CLauncher, el de mantener pulsada una app y el del dock se abren junto a lo pulsado, con texto a la izquierda, icono de línea a la derecha y el fondo difuminado.
+- Configuración a pantalla completa, como la app Ajustes del iPhone: título grande, grupos en tarjetas, interruptores verdes y páginas con «‹» para volver. Las apps ocultas se eligen con un interruptor por app, y la app del dock en una lista.
 
 ### Añadido
 
@@ -21,8 +23,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 - Iconos del dock minimalistas: blancos, de una tinta, sobre círculos de cristal (el icono temático de cada app; si no lo tiene, su inicial). Se puede volver a los originales desde el menú de CLauncher.
 - Iconos minimalistas también en la lista, a la derecha de cada app (después de la estrella).
 - Las apps sin icono temático tienen igualmente su icono minimalista: CLauncher separa el dibujo del fondo del icono original y lo pasa a blanco. Si no se puede (o es un logo muy alargado), sale la inicial en un círculo fino.
+- Iconos de línea propios de CLauncher para apps de sistema sin icono temático (cámara, galería, ajustes, teléfono, mensajes, contactos, reloj, calculadora, calendario, notas, archivos, descargas, tiempo, grabadora, brújula, seguridad, temas, vídeo, música, escáner y tienda de Xiaomi, y algunas de Samsung y Android).
 - Paquetes de iconos de Google Play (formato ADW/Nova): si se elige uno, sus iconos se usan en blanco.
 - Configuración en el menú de CLauncher, con el apartado «Iconos»: estilo del dock, iconos en la lista y paquete de iconos.
+- «Cambiar icono» al mantener pulsada una app (o en el dock): automático, inicial o uno de 37 iconos de línea de CLauncher (mando, corona, rayo, trofeo, estrella, corazón, carrito, globo…).
+- Los juegos cuyo icono no se puede pasar a blanco (como Brawl Stars o Clash Royale) llevan un mando en vez de la inicial.
 
 ## [0.1.0] - 2026-12-16
 

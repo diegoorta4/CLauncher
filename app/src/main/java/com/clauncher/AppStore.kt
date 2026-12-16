@@ -38,6 +38,7 @@ fun normalize(text: String): String =
 class AppStore(private val context: Context) {
 
     private val prefs = context.getSharedPreferences("clauncher", Context.MODE_PRIVATE)
+    private val iconPrefs = context.getSharedPreferences("custom_icons", Context.MODE_PRIVATE)
     private val names = context.getSharedPreferences("custom_names", Context.MODE_PRIVATE)
 
     fun loadInstalledApps(): List<AppEntry> {
@@ -86,6 +87,13 @@ class AppStore(private val context: Context) {
         set(value) = prefs.edit().putString(KEY_ICON_PACK, value).apply()
 
     /** Dock de partida: teléfono, Chrome, WhatsApp y cámara; null si no está instalada. */
+    /** Iconos elegidos a mano en «Cambiar icono»: clave de la app → nombre del icono o «letter». */
+    fun customIcons(): Map<String, String> =
+        iconPrefs.all.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }.toMap()
+
+    fun setCustomIcon(app: AppEntry, name: String?) =
+        iconPrefs.edit().apply { if (name == null) remove(app.key) else putString(app.key, name) }.apply()
+
     fun defaultDock(apps: List<AppEntry>): List<AppEntry?> {
         val pm = context.packageManager
         fun byPackage(vararg packages: String?): AppEntry? =
@@ -205,7 +213,7 @@ class AppStore(private val context: Context) {
         }
     }
 
-    private companion object {
+    companion object {
         const val KEY_FAVORITES = "favorites"
         const val KEY_SORT = "sort_mode"
         const val KEY_HIDDEN = "hidden"
@@ -214,6 +222,7 @@ class AppStore(private val context: Context) {
         const val KEY_LIST_ICONS = "list_icons"
         const val KEY_ICON_PACK = "icon_pack"
         const val DOCK_SIZE = 4
+        const val ICON_LETTER = "letter"
         const val USAGE_DAYS = 7
     }
 }

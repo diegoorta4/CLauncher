@@ -3,6 +3,7 @@ package com.clauncher
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.res.Resources
 import android.graphics.Bitmap
@@ -22,24 +23,47 @@ import org.xmlpull.v1.XmlPullParserFactory
  * 2. el icono «temático» de una tinta que trae la app (Android 13 o posterior);
  * 3. la capa delantera del icono adaptable, si es un dibujo sobre transparente;
  * 4. el dibujo separado del color de fondo del icono original.
- * Si nada funciona, null: se muestra la inicial.
+ * Si nada funciona, el mando para los juegos y null (la inicial) para el resto.
+ * [custom] es el icono elegido a mano en «Cambiar icono»: va por delante de todo.
  */
 object MinimalIcons {
 
     private const val SIZE = 256   // px a los que se dibuja el icono para analizarlo
 
-    fun make(pm: PackageManager, component: ComponentName, pack: IconPack?): Bitmap? = try {
-        pack?.drawableFor(component)?.let { glyphFromAlpha(render(it), true) ?: glyphFromColors(render(it)) }
-            ?: run {
-                val icon = pm.getActivityIcon(component)
-                val adaptive = icon as? AdaptiveIconDrawable
-                val mono = if (Build.VERSION.SDK_INT >= 33) adaptive?.monochrome else null
-                mono?.let { glyphFromAlpha(render(it), true) }
-                    ?: adaptive?.foreground?.let { glyphFromAlpha(render(it), false) }
-                    ?: glyphFromColors(render(icon))
-            }
+    fun make(context: Context, component: ComponentName, pack: IconPack?, custom: String? = null): Bitmap? = try {
+        when (custom) {
+            AppStore.ICON_LETTER -> null
+            null -> automatic(context, component, pack)
+            else -> BuiltInIcons.byName(custom)?.let { builtIn(context, it) } ?: automatic(context, component, pack)
+        }
     } catch (e: Exception) {
         null
+    }
+
+    private fun builtIn(context: Context, id: Int) = glyphFromAlpha(render(context.getDrawable(id)!!), true)
+
+    private fun automatic(context: Context, component: ComponentName, pack: IconPack?): Bitmap? =
+        pack?.drawableFor(component)?.let { render(it) }
+            ?.let { glyphFromAlpha(it, false) ?: glyphFromColors(it) ?: glyphFromAlpha(it, true) }
+            ?: run {
+                val icon = context.packageManager.getActivityIcon(component)
+                val adaptive = icon as? AdaptiveIconDrawable
+                val mono = if (Build.VERSION.SDK_INT >= 33) adaptive?.monochrome else null
+                // El icono temático lo ha dibujado la propia app: se respeta siempre.
+                mono?.let { glyphFromAlpha(render(it), true) }
+                    ?: BuiltInIcons.forApp(component)?.let { builtIn(context, it) }
+                    ?: adaptive?.foreground?.let { glyphFromAlpha(render(it), false) }
+                    ?: glyphFromColors(render(icon))
+                    // Juegos con el icono a todo color (Brawl Stars, Clash Royale…): un mando.
+                    ?: if (isGame(context, component)) builtIn(context, R.drawable.mi_gamepad) else null
+            }
+
+    private fun isGame(context: Context, component: ComponentName): Boolean = try {
+        val info = context.packageManager.getApplicationInfo(component.packageName, 0)
+        @Suppress("DEPRECATION")
+        info.category == ApplicationInfo.CATEGORY_GAME || (info.flags and ApplicationInfo.FLAG_IS_GAME) != 0
+    } catch (e: Exception) {
+        false
     }
 
     private fun render(d: Drawable): Bitmap {
@@ -53,17 +77,20 @@ object MinimalIcons {
     }
 
     /**
-     * Usa la transparencia: vale si el dibujo no ocupa todo (si no, es un fondo lleno).
-     * Sin [allowSolid], descarta las manchas macizas (un logo redondo de color quedaría
-     * como un círculo blanco sin detalle) para probar después con los colores.
+     * Usa la transparencia. Con [trusted] (icono temático, paquete de iconos o icono
+     * propio de CLauncher) vale tal cual. Si no, se descarta lo que parece un fondo
+     * lleno o una mancha maciza (un logo redondo de color quedaría como un círculo
+     * blanco sin detalle) para probar después con los colores.
      */
-    private fun glyphFromAlpha(bmp: Bitmap, allowSolid: Boolean): Bitmap? {
+    private fun glyphFromAlpha(bmp: Bitmap, trusted: Boolean): Bitmap? {
         val px = IntArray(SIZE * SIZE)
         bmp.getPixels(px, 0, SIZE, 0, 0, SIZE, SIZE)
         val alpha = IntArray(px.size) { Color.alpha(px[it]) }
         val covered = alpha.count { it > 128 }
-        if (covered < px.size * 0.01f || covered > px.size * 0.45f) return null
-        if (!allowSolid) {
+        if (covered < px.size * 0.005f) return null
+        if (trusted) return crop(alpha, checkShape = false)
+        if (covered > px.size * 0.45f) return null
+        run {
             var l = SIZE; var t = SIZE; var r = -1; var b = -1
             for (i in alpha.indices) if (alpha[i] > 128) {
                 val x = i % SIZE; val y = i / SIZE
@@ -72,7 +99,7 @@ object MinimalIcons {
             val box = (r - l + 1) * (b - t + 1)
             if (covered > box * 0.7f) return null
         }
-        return crop(alpha)
+        return crop(alpha, checkShape = true)
     }
 
     /**
@@ -120,11 +147,11 @@ object MinimalIcons {
         }
         val share = drawn.toFloat() / opaque
         if (share < 0.02f || share > 0.6f) return null
-        return crop(alpha)
+        return crop(alpha, checkShape = true)
     }
 
     /** Recorta al dibujo y lo centra en un cuadrado, en blanco. */
-    private fun crop(alpha: IntArray): Bitmap? {
+    private fun crop(alpha: IntArray, checkShape: Boolean): Bitmap? {
         var l = SIZE; var t = SIZE; var r = -1; var b = -1
         for (y in 0 until SIZE) for (x in 0 until SIZE) {
             if (alpha[y * SIZE + x] > 40) {
@@ -138,7 +165,7 @@ object MinimalIcons {
         val w = r - l + 1
         val h = b - t + 1
         // Un logo muy alargado (un nombre escrito) quedaría diminuto: mejor la inicial.
-        if (maxOf(w, h) > minOf(w, h) * 2.6f) return null
+        if (checkShape && maxOf(w, h) > minOf(w, h) * 2.6f) return null
         val side = maxOf(w, h)
         val out = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
         val dx = (side - w) / 2

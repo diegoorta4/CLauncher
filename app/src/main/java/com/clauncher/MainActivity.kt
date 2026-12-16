@@ -62,6 +62,7 @@ class MainActivity : Activity() {
     private lateinit var sortUsed: TextView
     private lateinit var appList: LinearLayout
     private lateinit var dock: LinearLayout
+    private lateinit var menuButton: View
     private var keyboardOpen = false
     // Icono minimalista de cada app (clave de la app): dibujo blanco, o null para usar la inicial.
     private var glyphs: Map<String, Bitmap?> = emptyMap()
@@ -288,7 +289,7 @@ class MainActivity : Activity() {
             icon.setOnClickListener { if (app == null) chooseDockApp(index) else launch(app) }
             icon.setOnLongClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                if (app == null) chooseDockApp(index) else showDockMenu(index, app)
+                if (app == null) chooseDockApp(index) else showDockMenu(it, index, app)
                 true
             }
             val cell = FrameLayout(this).apply {
@@ -341,39 +342,32 @@ class MainActivity : Activity() {
         contentDescription = getString(R.string.dock_add)
     }
 
-    private fun showDockMenu(index: Int, app: AppEntry) {
-        val options = arrayOf(
-            getString(R.string.dock_change), getString(R.string.dock_remove), getString(R.string.app_info)
-        )
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(app.label)
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> chooseDockApp(index)
-                    1 -> {
-                        store.setDockSlot(apps, index, null)
-                        fillDock()
-                    }
-                    2 -> startActivity(
-                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                            .setData(Uri.fromParts("package", app.component.packageName, null))
-                    )
-                }
-            }
-            .show()
+    private fun showDockMenu(anchor: View, index: Int, app: AppEntry) {
+        showIosMenu(anchor, listOf(
+            MenuItem(getString(R.string.dock_change), R.drawable.ic_menu_swap) { chooseDockApp(index) },
+            MenuItem(getString(R.string.change_icon), R.drawable.ic_menu_icons) { chooseIcon(app) },
+            MenuItem(getString(R.string.dock_remove), R.drawable.ic_menu_remove) {
+                store.setDockSlot(apps, index, null)
+                fillDock()
+            },
+            MenuItem(getString(R.string.app_info), R.drawable.ic_menu_info) { showAppInfo(app) },
+        ))
     }
 
     /** Lista de todas las apps para poner una en el hueco [index] del dock. */
     private fun chooseDockApp(index: Int) {
-        val all = store.sorted(apps, SortMode.ALPHABETICAL, usage)
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(R.string.dock_choose)
-            .setItems(all.map { it.label }.toTypedArray()) { _, i ->
-                store.setDockSlot(apps, index, all[i])
-                fillDock()
+        val s = IosSettings(this)
+        val current = store.dockSlots(apps).getOrNull(index)
+        s.push(getString(R.string.dock_choose)) { page ->
+            page.group()
+            store.sorted(apps, SortMode.ALPHABETICAL, usage).forEach { app ->
+                page.choice(app.label, app.key == current?.key) {
+                    store.setDockSlot(apps, index, app)
+                    fillDock()
+                    s.dismiss()
+                }
             }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        }
     }
 
     /** El dock se esconde al buscar o con el teclado abierto. */
@@ -406,6 +400,7 @@ class MainActivity : Activity() {
         }
         // Icono de CLauncher en trazo blanco, sobre un círculo de cristal como el buscador.
         val icon = ImageView(this).apply {
+            menuButton = this
             setImageResource(R.drawable.ic_clauncher_mark)
             scaleType = ImageView.ScaleType.CENTER
             background = rounded(Ui.GLASS, 22, Ui.GLASS_BORDER)
@@ -448,7 +443,8 @@ class MainActivity : Activity() {
         Thread {
             val loaded = store.loadInstalledApps()
             val pack = IconPack.load(this, store.iconPack)
-            val made = loaded.associate { it.key to MinimalIcons.make(packageManager, it.component, pack) }
+            val custom = store.customIcons()
+            val made = loaded.associate { it.key to MinimalIcons.make(this, it.component, pack, custom[it.key]) }
             runOnUiThread {
                 apps = loaded
                 glyphs = made
@@ -572,7 +568,7 @@ class MainActivity : Activity() {
             setOnClickListener { launch(app) }
             setOnLongClickListener {
                 performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                showAppMenu(app)
+                showAppMenu(this, app)
                 true
             }
         }
@@ -627,34 +623,27 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showAppMenu(app: AppEntry) {
+    private fun showAppInfo(app: AppEntry) = startActivity(
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+            .setData(Uri.fromParts("package", app.component.packageName, null))
+    )
+
+    /** Menú de una app al mantenerla pulsada, junto a su fila. */
+    private fun showAppMenu(anchor: View, app: AppEntry) {
         val favorite = store.isFavorite(app)
-        val options = arrayOf(
-            getString(if (favorite) R.string.remove_favorite else R.string.add_favorite),
-            getString(R.string.rename),
-            getString(R.string.hide),
-            getString(R.string.app_info)
-        )
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(app.label)
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> {
-                        if (favorite) store.removeFavorite(app) else store.addFavorite(app)
-                        refresh()
-                    }
-                    1 -> showRenameDialog(app)
-                    2 -> {
-                        store.hide(app)
-                        refresh()
-                    }
-                    3 -> startActivity(
-                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                            .setData(Uri.fromParts("package", app.component.packageName, null))
-                    )
-                }
-            }
-            .show()
+        showIosMenu(anchor, listOf(
+            MenuItem(getString(if (favorite) R.string.remove_favorite else R.string.add_favorite), R.drawable.ic_menu_star) {
+                if (favorite) store.removeFavorite(app) else store.addFavorite(app)
+                refresh()
+            },
+            MenuItem(getString(R.string.rename), R.drawable.ic_menu_rename) { showRenameDialog(app) },
+            MenuItem(getString(R.string.change_icon), R.drawable.ic_menu_icons) { chooseIcon(app) },
+            MenuItem(getString(R.string.hide), R.drawable.ic_menu_hidden) {
+                store.hide(app)
+                refresh()
+            },
+            MenuItem(getString(R.string.app_info), R.drawable.ic_menu_info) { showAppInfo(app) },
+        ))
     }
 
     private fun showRenameDialog(app: AppEntry) {
@@ -686,100 +675,141 @@ class MainActivity : Activity() {
         input.requestFocus()
     }
 
-    /** Menú del icono de CLauncher. */
+    /** Menú del icono de CLauncher, al estilo de los menús del iPhone. */
     private fun showLauncherMenu() {
-        val options = arrayOf(
-            getString(R.string.hidden_apps), getString(R.string.settings), getString(R.string.settings_home)
-        )
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> showHiddenAppsDialog()
-                    1 -> showSettings()
-                    2 -> startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
-                }
+        showIosMenu(menuButton, listOf(
+            MenuItem(getString(R.string.settings), R.drawable.ic_menu_settings) { openSettings() },
+            MenuItem(getString(R.string.hidden_apps), R.drawable.ic_menu_hidden) {
+                IosSettings(this).push(getString(R.string.hidden_apps)) { hiddenAppsPage(it) }
+            },
+            MenuItem(getString(R.string.settings_home), R.drawable.ic_menu_home) { openHomeSettings() },
+        ))
+    }
+
+    private fun openHomeSettings() = startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+
+    /** Configuración, como la app Ajustes del iPhone: páginas con grupos. */
+    private fun openSettings() {
+        val s = IosSettings(this)
+        s.push(getString(R.string.settings)) { page ->
+            page.group()
+            page.nav(getString(R.string.settings_icons), R.drawable.ic_menu_icons) {
+                s.push(getString(R.string.settings_icons)) { iconsPage(s, it) }
             }
-            .show()
+            page.nav(getString(R.string.hidden_apps), R.drawable.ic_menu_hidden,
+                store.hiddenKeys().count { k -> apps.any { it.key == k } }.takeIf { it > 0 }?.toString()) {
+                s.push(getString(R.string.hidden_apps)) { hiddenAppsPage(it) }
+            }
+            page.group()
+            page.nav(getString(R.string.settings_home), R.drawable.ic_menu_home) { openHomeSettings() }
+        }
     }
 
-    /** Configuración: de momento, solo «Iconos». Aquí irán más apartados. */
-    private fun showSettings() {
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(R.string.settings)
-            .setItems(arrayOf(getString(R.string.settings_icons))) { _, _ -> showIconSettings() }
-            .setNegativeButton(R.string.close, null)
-            .show()
-    }
-
-    /** Opciones de iconos; cada una cambia al tocarla y el diálogo se vuelve a abrir al día. */
-    private fun showIconSettings() {
+    private fun iconsPage(s: IosSettings, page: IosSettings.Page) {
+        page.group()
+        page.toggle(getString(R.string.dock_minimal), null, store.minimalIcons) {
+            store.minimalIcons = it
+            fillDock()
+        }
+        page.toggle(getString(R.string.list_icons), null, store.listIcons) {
+            store.listIcons = it
+            refresh()
+        }
+        page.footer(getString(R.string.icons_footer))
+        page.group()
         val packName = store.iconPack?.let { IconPack.installed(this)[it] } ?: getString(R.string.icon_pack_none)
-        val options = arrayOf(
-            getString(if (store.minimalIcons) R.string.icons_minimal else R.string.icons_original),
-            getString(if (store.listIcons) R.string.list_icons_on else R.string.list_icons_off),
-            getString(R.string.icon_pack_current, packName)
-        )
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(R.string.settings_icons)
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> {
-                        store.minimalIcons = !store.minimalIcons
-                        fillDock()
-                        showIconSettings()
-                    }
-                    1 -> {
-                        store.listIcons = !store.listIcons
-                        refresh()
-                        showIconSettings()
-                    }
-                    2 -> chooseIconPack()
-                }
-            }
-            .setNegativeButton(R.string.back) { _, _ -> showSettings() }
-            .show()
+        page.nav(getString(R.string.icon_pack), null, packName) {
+            s.push(getString(R.string.icon_pack)) { iconPackPage(s, it) }
+        }
     }
 
     /** Elegir un paquete de iconos instalado, o ninguno. */
-    private fun chooseIconPack() {
+    private fun iconPackPage(s: IosSettings, page: IosSettings.Page) {
         val packs = IconPack.installed(this).entries.sortedBy { it.value.lowercase() }
-        if (packs.isEmpty()) {
-            AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle(R.string.icon_pack)
-                .setMessage(R.string.icon_pack_help)
-                .setPositiveButton(android.R.string.ok) { _, _ -> showIconSettings() }
-                .show()
-            return
+        page.group()
+        page.choice(getString(R.string.icon_pack_none), store.iconPack == null) {
+            store.iconPack = null
+            loadApps()
+            s.refresh()
         }
-        val names = listOf(getString(R.string.icon_pack_none)) + packs.map { it.value }
-        val current = packs.indexOfFirst { it.key == store.iconPack } + 1
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(R.string.icon_pack)
-            .setSingleChoiceItems(names.toTypedArray(), current) { dialog, i ->
-                store.iconPack = if (i == 0) null else packs[i - 1].key
-                dialog.dismiss()
+        packs.forEach { pack ->
+            page.choice(pack.value, store.iconPack == pack.key) {
+                store.iconPack = pack.key
                 loadApps()   // vuelve a hacer los iconos con el paquete nuevo
-                showIconSettings()
+                s.refresh()
             }
-            .show()
+        }
+        if (packs.isEmpty()) page.footer(getString(R.string.icon_pack_help))
     }
 
-    /** Todas las apps; las marcadas están ocultas. Desmarcar vuelve a mostrarlas. */
-    private fun showHiddenAppsDialog() {
-        val all = store.sorted(apps, SortMode.ALPHABETICAL, usage)
-        val hidden = store.hiddenKeys().toMutableSet()
-        val checked = BooleanArray(all.size) { all[it].key in hidden }
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(getString(R.string.hidden_apps) + " · " + getString(R.string.hidden_apps_help))
-            .setMultiChoiceItems(all.map { it.label }.toTypedArray(), checked) { _, i, isChecked ->
-                if (isChecked) hidden.add(all[i].key) else hidden.remove(all[i].key)
-            }
-            .setPositiveButton(android.R.string.ok) { _, _ ->
-                store.setHiddenKeys(hidden)
+    /** Todas las apps con un interruptor: encendido = oculta. */
+    private fun hiddenAppsPage(page: IosSettings.Page) {
+        page.group()
+        store.sorted(apps, SortMode.ALPHABETICAL, usage).forEach { app ->
+            page.toggle(app.label, null, app.key in store.hiddenKeys()) { hide ->
+                val keys = store.hiddenKeys()
+                store.setHiddenKeys(if (hide) keys + app.key else keys - app.key)
                 refresh()
             }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        }
+        page.footer(getString(R.string.hidden_apps_footer))
+    }
+
+    /** Elegir a mano el icono minimalista de una app: automático, inicial o uno de línea. */
+    private fun chooseIcon(app: AppEntry) {
+        val s = IosSettings(this)
+        s.push(app.label) { page ->
+            val current = store.customIcons()[app.key]
+            val pick = { name: String? ->
+                store.setCustomIcon(app, name)
+                updateGlyph(app)
+                s.dismiss()
+            }
+            page.group(getString(R.string.change_icon))
+            page.choice(getString(R.string.icon_auto), current == null) { pick(null) }
+            page.choice(getString(R.string.icon_letter), current == AppStore.ICON_LETTER) { pick(AppStore.ICON_LETTER) }
+            page.group(getString(R.string.icon_lines))
+            page.add(iconGrid(current) { pick(it) })
+        }
+    }
+
+    /** Rejilla de iconos de línea, cinco por fila; el elegido, con fondo. */
+    private fun iconGrid(selected: String?, onPick: (String) -> Unit): View {
+        val columns = 5
+        val grid = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+        }
+        BuiltInIcons.all.chunked(columns).forEach { chunk ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            chunk.forEach { (name, id) ->
+                row.addView(FrameLayout(this).apply {
+                    addView(ImageView(context).apply {
+                        setImageResource(id)
+                        setPadding(dp(12), dp(12), dp(12), dp(12))
+                        background = if (name == selected) rounded(Ios.ICON_TILE, 14) else pressable()
+                        imageAlpha = if (name == selected) 255 else 210
+                        setOnClickListener { onPick(name) }
+                    }, FrameLayout.LayoutParams(dp(54), dp(54), Gravity.CENTER))
+                }, LinearLayout.LayoutParams(0, dp(60), 1f))
+            }
+            repeat(columns - chunk.size) { row.addView(View(this), LinearLayout.LayoutParams(0, dp(60), 1f)) }
+            grid.addView(row)
+        }
+        return grid
+    }
+
+    /** Vuelve a hacer el icono de una sola app (tras elegirlo a mano). */
+    private fun updateGlyph(app: AppEntry) {
+        Thread {
+            val pack = IconPack.load(this, store.iconPack)
+            val glyph = MinimalIcons.make(this, app.component, pack, store.customIcons()[app.key])
+            runOnUiThread {
+                glyphs = glyphs + (app.key to glyph)
+                fillDock()
+                refresh()
+            }
+        }.start()
     }
 
 }

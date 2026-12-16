@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icono de línea propio de CLauncher: coffee -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M5,9h11v5a5,5 0,0 1,-5 5h-1a5,5 0,0 1,-5 -5z M16,10.5h1.5a2.5,2.5 0,0 1,0 5H16 M8.5,3.5v2.5 M12,3.5v2.5" />
+</vector>
