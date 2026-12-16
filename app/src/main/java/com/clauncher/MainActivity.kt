@@ -49,6 +49,7 @@ class MainActivity : Activity() {
     private lateinit var search: EditText
     private lateinit var scroll: ScrollView
     private lateinit var bigClock: TextClock
+    private lateinit var bigDate: TextClock
     private lateinit var homeSection: LinearLayout   // reloj, fecha y favoritas
     private lateinit var favoritesList: LinearLayout
     private lateinit var sortRow: LinearLayout
@@ -161,17 +162,11 @@ class MainActivity : Activity() {
             setPadding(dp(Ui.SIDE), dp(8), dp(Ui.SIDE), dp(40))
         }
 
-        // Fecha sola arriba; la hora va grande de fondo (bigClock), detrás de las tarjetas.
+        // La fecha y la hora van fijas de fondo (bigDate y bigClock), detrás de las tarjetas.
+        // Este hueco, del alto de la fecha, deja las favoritas justo debajo de ella.
         homeSection = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val datePattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEEdMMMM")
-        homeSection.addView(TextClock(this).apply {
-            format24Hour = datePattern
-            format12Hour = datePattern
-            textStyle(17f, 600, 0xEBFFFFFF.toInt())
-            gravity = Gravity.CENTER_HORIZONTAL
-            maxLines = 1
-            setPadding(0, dp(12), 0, 0)
-        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        val dateGap = View(this)
+        homeSection.addView(dateGap, ViewGroup.LayoutParams.MATCH_PARENT, 0)
         homeSection.addView(sectionHeader(getString(R.string.favorites_title)))
         favoritesList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         homeSection.addView(favoritesList)
@@ -220,7 +215,26 @@ class MainActivity : Activity() {
             scaleY = 2.3f
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
+        val datePattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEEdMMMM")
+        bigDate = TextClock(this).apply {
+            format24Hour = datePattern
+            format12Hour = datePattern
+            textStyle(17f, 600, Ui.BIG_DATE)
+            gravity = Gravity.CENTER_HORIZONTAL
+            maxLines = 1
+            setPadding(dp(Ui.SIDE), dp(16), dp(Ui.SIDE), 0)
+            addOnLayoutChangeListener { v, _, _, _, bottom, _, _, _, _ ->
+                // El hueco de la lista mide lo que la fecha (menos el margen de arriba de la columna).
+                val h = maxOf(0, bottom - v.top - dp(8))
+                if (dateGap.layoutParams.height != h) {
+                    dateGap.post { dateGap.layoutParams = dateGap.layoutParams.apply { height = h } }
+                }
+            }
+        }
         val content = FrameLayout(this).apply {
+            addView(bigDate, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP
+            ))
             addView(bigClock, FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP
             ).apply { topMargin = dp(Ui.BIG_CLOCK_TOP) })
@@ -358,6 +372,7 @@ class MainActivity : Activity() {
 
         homeSection.visibility = if (searching) View.GONE else View.VISIBLE
         bigClock.visibility = if (searching) View.INVISIBLE else View.VISIBLE
+        bigDate.visibility = bigClock.visibility
         sortRow.visibility = if (searching) View.GONE else View.VISIBLE
         appList.removeAllViews()
 
@@ -376,7 +391,7 @@ class MainActivity : Activity() {
         favoritesList.removeAllViews()
         favoritesList.addView(
             if (favorites.isEmpty()) groupCard(listOf(hintRow(getString(R.string.favorites_empty))))
-            else appCard(favorites, stars = false)
+            else appCard(favorites)
         )
 
         val mode = currentSort()

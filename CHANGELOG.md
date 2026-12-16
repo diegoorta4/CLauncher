@@ -9,12 +9,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 - Nuevo aspecto inspirado en iOS: fondo ligeramente oscurecido, fecha pequeña sobre una hora grande y fina centradas, buscador en cápsula con lupa, control segmentado «A–Z · Más usadas» y apps en tarjetas de cristal oscuro con esquinas redondeadas y líneas finas.
 - En orden A–Z, las apps se agrupan por inicial, como los contactos.
 - Las filas se iluminan al pulsarlas, la pulsación larga vibra y la lista se difumina al pasar bajo el buscador.
-- Diseño de inicio «B»: la fecha sola arriba y, justo debajo, las favoritas; la hora va de fondo, grande, gruesa y estirada en vertical, fija detrás de la lista. Tarjetas más transparentes para que se vea.
+- Diseño de inicio «B»: la fecha sola arriba y, justo debajo, las favoritas; la hora va de fondo, grande, gruesa y estirada en vertical, fija detrás de la lista. Tarjetas de cristal oscuro (30 %) que se distinguen bien y dejan ver la hora.
 - Letra Inter (SIL Open Font License 1.1) en toda la app.
+- La fecha también va fija de fondo, como la hora: se sigue viendo al recorrer la lista.
 
 ### Añadido
 
-- Estrella a la derecha de las apps favoritas en la lista y en el buscador.
+- Estrella a la derecha de las apps favoritas, también en la tarjeta de favoritas.
 
 ## [0.1.0] - 2026-12-16
 

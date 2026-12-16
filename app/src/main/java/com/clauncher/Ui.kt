@@ -23,8 +23,8 @@ object Ui {
     const val TEXT = Color.WHITE
     const val TEXT_SECONDARY = 0xB3FFFFFF.toInt()   // 70 %
     const val TEXT_TERTIARY = 0x80FFFFFF.toInt()    // 50 %
-    const val GLASS = 0x2E000000                   // cristal oscuro, 18 %: deja ver la hora de fondo
-    const val GLASS_BORDER = 0x1AFFFFFF            // borde muy sutil
+    const val GLASS = 0x4D000000                   // cristal oscuro, 30 %: se distingue bien y deja ver la hora
+    const val GLASS_BORDER = 0x24FFFFFF            // borde sutil
     const val SELECTED = 0x38FFFFFF                // segmento elegido
     const val PRESSED = 0x22FFFFFF                 // fila pulsada
     const val SEPARATOR = 0x24FFFFFF
@@ -33,6 +33,7 @@ object Ui {
 
     const val BIG_CLOCK = 0x59FFFFFF               // hora de fondo, 35 %
     const val BIG_CLOCK_TOP = 64                   // dp desde el buscador hasta la hora de fondo
+    const val BIG_DATE = 0xC0FFFFFF.toInt()        // fecha de fondo, 75 % (más que la hora para leerse bien)
 
     const val CARD_RADIUS = 22
     const val ROW_HEIGHT = 52
