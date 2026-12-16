@@ -20,4 +20,5 @@
     <string name="hidden_apps">Hidden apps</string>
     <string name="hidden_apps_help">Checked apps are hidden</string>
     <string name="menu_description">CLauncher menu</string>
+    <string name="favorites_title">Favourites</string>
 </resources>

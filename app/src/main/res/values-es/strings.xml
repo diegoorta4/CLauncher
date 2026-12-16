@@ -19,4 +19,5 @@
     <string name="hidden_apps">Apps ocultas</string>
     <string name="hidden_apps_help">Las marcadas están ocultas</string>
     <string name="menu_description">Menú de CLauncher</string>
+    <string name="favorites_title">Favoritas</string>
 </resources>

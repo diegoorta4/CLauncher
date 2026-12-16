@@ -39,6 +39,8 @@ El APK queda en `app/build/outputs/apk/debug/`.
 
 Historial de versiones: [CHANGELOG.md](CHANGELOG.md).
 
+Letra: [Inter](https://github.com/rsms/inter), con licencia SIL Open Font License 1.1 ([licenses/Inter-OFL.txt](licenses/Inter-OFL.txt)).
+
 ---
 
 ## English

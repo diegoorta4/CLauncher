@@ -54,6 +54,11 @@ No darlo por decidido: preguntárselo a Diego.
 - `AppStore.kt`: lista de apps, favoritas, nombres propios, apps ocultas, tiempo de uso, orden y búsqueda (sin tildes; busca por el nombre propio y el original). Separado de la interfaz para reutilizarlo con ControlApps.
 - `MainActivity.kt`: buscador arriba («Ir» abre la primera) con el icono de CLauncher pequeño a la derecha; reloj, fecha, favoritas, «A–Z · Más usadas» y lista. Mantener pulsada una app: favoritas, renombrar, ocultar, información. El icono abre un menú: «Apps ocultas» (lista con casillas para ocultar o volver a mostrar) y «Elegir pantalla de inicio». Inicio o atrás vacían el buscador y vuelven arriba.
 - Apps ocultas: no salen en la lista, ni en favoritas, ni al buscar.
+- Estética (16/12/2026, pedida por Diego): aire premium inspirado en iOS, sin recursos de Apple (SF Pro solo se puede usar en sus dispositivos; se usa la letra del sistema). Colores, radios y piezas comunes en `Ui.kt`: tarjetas de cristal oscuro, filas de 52 dp, cabeceras de sección, control segmentado.
+- Letra Inter (OFL, fuente variable en `res/font/inter_variable.ttf`, familia `res/font/inter.xml` con pesos 300–600; licencia en `licenses/Inter-OFL.txt`). Estrella (`ic_star.xml`) a la derecha de las favoritas en la lista, no en la tarjeta de favoritas.
+- Pantalla de bloqueo: es del sistema (HyperOS) y un lanzador no puede cambiarla. Opciones propuestas a Diego (16/12/2026), sin decidir: configurar la de HyperOS para que se parezca al diseño elegido, o una «capa» propia de CLauncher sobre el bloqueo (actividad con `setShowWhenLocked`, servicio para detectar el encendido de pantalla, linterna con `CameraManager.setTorchMode`, cámara segura). La capa no sustituye al desbloqueo del sistema y Xiaomi puede cerrar el servicio. También se podría poner un fondo liso con `WallpaperManager` (`FLAG_LOCK`).
+- Bocetos (16/12/2026) en https://claude.ai/artifact/YWKD5bLzYgTFhqruuywzMW: inicio A (hora apilada de fondo), B (hora alta de fondo), C (sin tarjetas, hora apilada a la derecha); bloqueo A (clásico), B (hora alta), C (apilada fina), con linterna abajo a la izquierda y cámara abajo a la derecha. Diego eligió (16/12/2026) el inicio B (con las favoritas pegadas a la fecha y la hora gruesa, seminegrita) y el bloqueo A.
+- Inicio aplicado: `bigClock` en `MainActivity.kt`, Inter 600 estirada (`scaleY` 2,3), tamaño en dp según el ancho de pantalla, 35 % de opacidad, fija detrás del `ScrollView`; se oculta al buscar.
 - Probado en el emulador (Android 16): todo lo anterior funciona.
 - En el Redmi (HyperOS 2), el acceso al uso sale como «ajuste restringido» al instalar desde APK: se desbloquea en Ajustes > Aplicaciones > CLauncher > ⋮ > «Permitir ajustes restringidos». Diego lo hizo y funciona. Desde Google Play no pasará.
 - Pendiente en el Redmi Note 13 5G: reinicio, instalar y desinstalar apps, teclado con el buscador, y unos días de uso.
@@ -63,6 +68,9 @@ No darlo por decidido: preguntárselo a Diego.
 ## Forma de trabajar
 
 - Idioma y preferencias generales: `~/.claude/CLAUDE.md`.
+- Repositorio: https://github.com/diegoorta4/CLauncher (rama `main`). Commits y subidas solo cuando Diego lo pida; mensajes de commit en inglés.
+- Versiones: SemVer en `versionName` (`app/build.gradle.kts`), subir `versionCode` en cada versión que se instale, anotar los cambios en `CHANGELOG.md` (en «Sin publicar» hasta cerrar versión) y etiquetar `vX.Y.Z`. Primera versión: v0.1.0 (16/12/2026).
+- Los APK no van al repositorio (`.gitignore`). `gh` no está instalado: las releases de GitHub con APK se harían a mano o tras instalarlo, si Diego quiere.
 
 ## Entorno
 

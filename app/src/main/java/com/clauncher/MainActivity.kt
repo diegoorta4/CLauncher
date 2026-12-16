@@ -15,14 +15,17 @@ import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
 import android.text.format.DateFormat
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.graphics.drawable.GradientDrawable
+import android.view.HapticFeedbackConstants
+import android.util.TypedValue
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -45,6 +48,7 @@ class MainActivity : Activity() {
 
     private lateinit var search: EditText
     private lateinit var scroll: ScrollView
+    private lateinit var bigClock: TextClock
     private lateinit var homeSection: LinearLayout   // reloj, fecha y favoritas
     private lateinit var favoritesList: LinearLayout
     private lateinit var sortRow: LinearLayout
@@ -129,14 +133,14 @@ class MainActivity : Activity() {
     private fun buildLayout(): View {
         search = EditText(this).apply {
             hint = getString(R.string.search_hint)
-            style(20f)
-            setHintTextColor(0x99FFFFFF.toInt())
+            textStyle(17f)
+            setHintTextColor(Ui.TEXT_TERTIARY)
             background = null
             isSingleLine = true
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or
                 InputType.TYPE_TEXT_VARIATION_FILTER
             imeOptions = EditorInfo.IME_ACTION_GO
-            setPadding(dp(32), dp(16), dp(8), dp(16))
+            setPadding(dp(8), 0, dp(12), 0)
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -154,78 +158,120 @@ class MainActivity : Activity() {
 
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(32), dp(24), dp(32), dp(48))
+            setPadding(dp(Ui.SIDE), dp(8), dp(Ui.SIDE), dp(40))
         }
 
+        // Fecha sola arriba; la hora va grande de fondo (bigClock), detrás de las tarjetas.
         homeSection = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        homeSection.addView(TextClock(this).apply {
-            format24Hour = "HH:mm"
-            format12Hour = "h:mm"
-            style(56f)
-        })
         val datePattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEEdMMMM")
         homeSection.addView(TextClock(this).apply {
             format24Hour = datePattern
             format12Hour = datePattern
-            style(18f)
-            setPadding(0, 0, 0, dp(32))
-        })
+            textStyle(17f, 600, 0xEBFFFFFF.toInt())
+            gravity = Gravity.CENTER_HORIZONTAL
+            maxLines = 1
+            setPadding(0, dp(12), 0, 0)
+        }, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        homeSection.addView(sectionHeader(getString(R.string.favorites_title)))
         favoritesList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         homeSection.addView(favoritesList)
         column.addView(homeSection)
 
-        sortAz = TextView(this).apply {
-            text = getString(R.string.sort_az)
-            style(14f)
-            setPadding(0, dp(8), dp(24), dp(8))
-            setOnClickListener { setSort(SortMode.ALPHABETICAL) }
-        }
-        sortUsed = TextView(this).apply {
-            text = getString(R.string.sort_used)
-            style(14f)
-            setPadding(0, dp(8), dp(24), dp(8))
-            setOnClickListener { setSort(SortMode.MOST_USED) }
-        }
+        // Control segmentado «A–Z · Más usadas».
+        sortAz = segment(getString(R.string.sort_az)) { setSort(SortMode.ALPHABETICAL) }
+        sortUsed = segment(getString(R.string.sort_used)) { setSort(SortMode.MOST_USED) }
         sortRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(32), 0, dp(8))
-            addView(sortAz)
-            addView(sortUsed)
+            background = rounded(Ui.GLASS, 10, Ui.GLASS_BORDER)
+            setPadding(dp(3), dp(3), dp(3), dp(3))
+            addView(sortAz, LinearLayout.LayoutParams(0, dp(32), 1f))
+            addView(sortUsed, LinearLayout.LayoutParams(0, dp(32), 1f))
         }
-        column.addView(sortRow)
+        column.addView(sortRow, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(28) })
 
         appList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         column.addView(appList)
 
-
         scroll = ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            // La lista se difumina al pasar bajo el buscador.
+            isVerticalFadingEdgeEnabled = true
+            setFadingEdgeLength(dp(28))
             addView(column)
+        }
+
+        // Hora grande y alta, fija detrás de la lista.
+        val widthDp = resources.configuration.screenWidthDp
+        bigClock = TextClock(this).apply {
+            format24Hour = "H:mm"
+            format12Hour = "h:mm"
+            // Trazo grueso (seminegrita) y estirada en vertical, como la hora alta de iOS.
+            typeface = font(600)
+            fontVariationSettings = "'wght' 600, 'opsz' 32"
+            // En dp, no sp: así no se desborda si la letra del sistema está ampliada.
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, widthDp * 0.34f)
+            setTextColor(Ui.BIG_CLOCK)
+            letterSpacing = -0.03f
+            isSingleLine = true
+            gravity = Gravity.CENTER
+            scaleY = 2.3f
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        val content = FrameLayout(this).apply {
+            addView(bigClock, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP
+            ).apply { topMargin = dp(Ui.BIG_CLOCK_TOP) })
+            addView(scroll, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
 
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            // Oscurece un poco el fondo de pantalla, más abajo que arriba.
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Ui.SCRIM_TOP, Ui.SCRIM_BOTTOM)
+            )
             addView(buildTopRow(), ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
             setOnApplyWindowInsetsListener { v, insets -> applyInsets(v, insets) }
         }
     }
 
-    /** Buscador y, a la derecha, el icono de CLauncher, que abre su menú. */
+    private fun segment(label: String, onClick: () -> Unit) = TextView(this).apply {
+        text = label
+        textStyle(13f, 600)
+        gravity = Gravity.CENTER
+        setOnClickListener { onClick() }
+    }
+
+    /** Buscador en cápsula y, a la derecha, el icono de CLauncher, que abre su menú. */
     private fun buildTopRow(): View {
+        val searchPill = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(Ui.GLASS, 12, Ui.GLASS_BORDER)
+            setPadding(dp(12), 0, 0, 0)
+            addView(ImageView(context).apply {
+                setImageResource(R.drawable.ic_search)
+                imageAlpha = 150
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, LinearLayout.LayoutParams(dp(18), dp(18)))
+            addView(search, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+            setOnClickListener { search.requestFocus() }
+        }
         val icon = ImageView(this).apply {
             setImageResource(R.mipmap.ic_launcher)
             contentDescription = getString(R.string.menu_description)
-            alpha = 0.85f
-            setPadding(dp(8), dp(8), dp(8), dp(8))
             setOnClickListener { showLauncherMenu() }
         }
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 0, dp(20), 0)
-            addView(search, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(icon, LinearLayout.LayoutParams(dp(44), dp(44)))
+            setPadding(dp(Ui.SIDE), dp(10), dp(Ui.SIDE - 4), dp(6))
+            addView(searchPill, LinearLayout.LayoutParams(0, dp(44), 1f))
+            addView(icon, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(10) })
         }
     }
 
@@ -311,44 +357,77 @@ class MainActivity : Activity() {
         val searching = query.isNotBlank()
 
         homeSection.visibility = if (searching) View.GONE else View.VISIBLE
+        bigClock.visibility = if (searching) View.INVISIBLE else View.VISIBLE
         sortRow.visibility = if (searching) View.GONE else View.VISIBLE
+        appList.removeAllViews()
 
         if (searching) {
             val results = store.search(apps, query, currentSort(), usage)
-            fillList(appList, results)
-            if (results.isEmpty()) appList.addView(hintText(getString(R.string.no_results)))
+            appList.addView(spacer(12))
+            appList.addView(
+                if (results.isEmpty()) groupCard(listOf(hintRow(getString(R.string.no_results))))
+                else appCard(results)
+            )
             return
         }
 
         val byKey = apps.associateBy { it.key }
         val favorites = store.favorites().mapNotNull { byKey[it] }
-        fillList(favoritesList, favorites)
-        if (favorites.isEmpty()) favoritesList.addView(hintText(getString(R.string.favorites_empty)))
+        favoritesList.removeAllViews()
+        favoritesList.addView(
+            if (favorites.isEmpty()) groupCard(listOf(hintRow(getString(R.string.favorites_empty))))
+            else appCard(favorites, stars = false)
+        )
 
         val mode = currentSort()
-        sortAz.alpha = if (mode == SortMode.ALPHABETICAL) 1f else 0.5f
-        sortUsed.alpha = if (mode == SortMode.MOST_USED) 1f else 0.5f
-        fillList(appList, store.sorted(apps, mode, usage))
-    }
+        sortAz.background = if (mode == SortMode.ALPHABETICAL) rounded(Ui.SELECTED, 8) else null
+        sortUsed.background = if (mode == SortMode.MOST_USED) rounded(Ui.SELECTED, 8) else null
+        sortAz.setTextColor(if (mode == SortMode.ALPHABETICAL) Ui.TEXT else Ui.TEXT_SECONDARY)
+        sortUsed.setTextColor(if (mode == SortMode.MOST_USED) Ui.TEXT else Ui.TEXT_SECONDARY)
 
-    private fun fillList(container: LinearLayout, list: List<AppEntry>) {
-        container.removeAllViews()
-        for (app in list) {
-            container.addView(TextView(this).apply {
-                text = app.label
-                style(22f)
-                setPadding(0, dp(10), 0, dp(10))
-                setOnClickListener { launch(app) }
-                setOnLongClickListener { showAppMenu(app); true }
-            })
+        val sorted = store.sorted(apps, mode, usage)
+        if (mode == SortMode.ALPHABETICAL) {
+            // Agrupadas por inicial, como los contactos.
+            sorted.groupBy { initial(it.label) }.forEach { (letter, group) ->
+                appList.addView(sectionHeader(letter))
+                appList.addView(appCard(group))
+            }
+        } else {
+            appList.addView(spacer(16))
+            appList.addView(appCard(sorted))
         }
     }
 
-    private fun hintText(message: String) = TextView(this).apply {
-        text = message
-        style(14f)
-        alpha = 0.6f
-        setPadding(0, dp(10), 0, dp(10))
+    private fun initial(label: String): String {
+        val c = normalize(label).firstOrNull()?.uppercaseChar() ?: return "#"
+        return if (c.isLetter()) c.toString() else "#"
+    }
+
+    /** Tarjeta de apps; con [stars], las favoritas llevan una estrella a la derecha. */
+    private fun appCard(list: List<AppEntry>, stars: Boolean = true) = groupCard(list.map { app ->
+        rowText(app.label).apply {
+            if (stars && store.isFavorite(app)) {
+                setCompoundDrawablesRelativeWithIntrinsicBounds(
+                    null, null, getDrawable(R.drawable.ic_star)!!.mutate().apply { alpha = 170 }, null
+                )
+            }
+            background = pressable()
+            setOnClickListener { launch(app) }
+            setOnLongClickListener {
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                showAppMenu(app)
+                true
+            }
+        }
+    })
+
+    private fun hintRow(message: String) = rowText(message, 15f, Ui.TEXT_TERTIARY).apply {
+        maxLines = 3
+        setPadding(dp(Ui.ROW_PADDING), dp(14), dp(Ui.ROW_PADDING), dp(14))
+    }
+
+    private fun spacer(heightDp: Int) = View(this).apply {
+        layoutParams = LinearLayout.LayoutParams(1, dp(heightDp))
     }
 
     // ---------- Acciones ----------
@@ -456,12 +535,4 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun TextView.style(sizeSp: Float) {
-        setTextColor(Color.WHITE)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
-        setShadowLayer(4f, 0f, 1f, 0x80000000.toInt())
-        gravity = Gravity.START
-    }
-
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
