@@ -56,6 +56,8 @@ class MainActivity : Activity() {
     private lateinit var sortAz: TextView
     private lateinit var sortUsed: TextView
     private lateinit var appList: LinearLayout
+    private lateinit var dock: LinearLayout
+    private var keyboardOpen = false
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = loadApps()
@@ -249,8 +251,51 @@ class MainActivity : Activity() {
             )
             addView(buildTopRow(), ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(buildDock(), LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(dp(Ui.SIDE), dp(8), dp(Ui.SIDE), dp(10)) })
             setOnApplyWindowInsetsListener { v, insets -> applyInsets(v, insets) }
         }
+    }
+
+    /** Dock fijo abajo, de cristal, con los iconos de 4 apps (teléfono, Chrome, WhatsApp y cámara). */
+    private fun buildDock(): View {
+        dock = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(Ui.GLASS, 28, Ui.GLASS_BORDER)
+            setPadding(dp(8), dp(12), dp(8), dp(12))
+            visibility = View.GONE   // hasta que se carguen las apps
+        }
+        return dock
+    }
+
+    /** Rellena el dock con iconos; las apps que no estén instaladas no salen. */
+    private fun fillDock(list: List<Pair<AppEntry, android.graphics.drawable.Drawable>>) {
+        dock.removeAllViews()
+        list.forEach { (app, icon) ->
+            val cell = FrameLayout(this).apply {
+                addView(ImageView(context).apply {
+                    setImageDrawable(icon)
+                    contentDescription = app.label
+                    background = pressable()
+                    setOnClickListener { launch(app) }
+                    setOnLongClickListener {
+                        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                        showAppMenu(app)
+                        true
+                    }
+                }, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.CENTER))
+            }
+            dock.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        updateDockVisibility()
+    }
+
+    /** El dock se esconde al buscar o con el teclado abierto. */
+    private fun updateDockVisibility() {
+        val hide = dock.childCount == 0 || keyboardOpen || search.text.isNotBlank()
+        dock.visibility = if (hide) View.GONE else View.VISIBLE
     }
 
     private fun segment(label: String, onClick: () -> Unit) = TextView(this).apply {
@@ -295,6 +340,11 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 30) {
             val bars = insets.getInsets(WindowInsets.Type.systemBars())
             val ime = insets.getInsets(WindowInsets.Type.ime())
+            val open = ime.bottom > 0
+            if (open != keyboardOpen) {
+                keyboardOpen = open
+                v.post { updateDockVisibility() }
+            }
             v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
         } else {
             v.setPadding(
@@ -310,8 +360,16 @@ class MainActivity : Activity() {
     private fun loadApps() {
         Thread {
             val loaded = store.loadInstalledApps()
+            val docked = store.dockApps(loaded).filterNotNull().map { app ->
+                app to (try {
+                    packageManager.getActivityIcon(app.component)
+                } catch (e: Exception) {
+                    packageManager.defaultActivityIcon
+                })
+            }
             runOnUiThread {
                 apps = loaded
+                fillDock(docked)
                 refresh()
             }
         }.start()
@@ -373,6 +431,7 @@ class MainActivity : Activity() {
         homeSection.visibility = if (searching) View.GONE else View.VISIBLE
         bigClock.visibility = if (searching) View.INVISIBLE else View.VISIBLE
         bigDate.visibility = bigClock.visibility
+        updateDockVisibility()
         sortRow.visibility = if (searching) View.GONE else View.VISIBLE
         appList.removeAllViews()
 

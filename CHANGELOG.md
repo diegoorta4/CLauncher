@@ -16,6 +16,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 ### Añadido
 
 - Estrella a la derecha de las apps favoritas, también en la tarjeta de favoritas.
+- Dock fijo abajo con los iconos de 4 apps, de izquierda a derecha: teléfono, Chrome, WhatsApp y cámara (las que no estén instaladas no salen). Tocar abre la app; mantener pulsado abre su menú. Se esconde al buscar o con el teclado abierto.
 
 ## [0.1.0] - 2026-12-16
 

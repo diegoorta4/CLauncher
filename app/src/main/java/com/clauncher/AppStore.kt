@@ -8,6 +8,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Process
+import android.provider.MediaStore
+import android.telecom.TelecomManager
 import java.text.Collator
 import java.text.Normalizer
 
@@ -49,6 +51,28 @@ class AppStore(private val context: Context) {
                 val custom = names.getString(component.flattenToString(), null)
                 AppEntry(custom ?: original, original, component)
             }
+    }
+
+    // --- Dock: teléfono, Chrome, WhatsApp y cámara, de izquierda a derecha ---
+
+    /** Las apps del dock en orden; null si no está instalada. */
+    fun dockApps(apps: List<AppEntry>): List<AppEntry?> {
+        val pm = context.packageManager
+        fun byPackage(vararg packages: String?): AppEntry? =
+            packages.firstNotNullOfOrNull { p -> apps.firstOrNull { it.component.packageName == p } }
+        fun defaultFor(intent: Intent): String? =
+            pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+                ?.takeIf { it != "android" }   // "android" es el selector, no hay app por defecto
+
+        val dialer = context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage
+        return listOf(
+            byPackage(dialer, defaultFor(Intent(Intent.ACTION_DIAL)),
+                "com.google.android.dialer", "com.android.dialer", "com.android.contacts"),
+            byPackage("com.android.chrome", "com.chrome.beta"),
+            byPackage("com.whatsapp", "com.whatsapp.w4b"),
+            byPackage(defaultFor(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)),
+                "com.android.camera", "com.google.android.GoogleCamera", "com.android.camera2"),
+        )
     }
 
     // --- Nombres propios ---
