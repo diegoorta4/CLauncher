@@ -1,0 +1,71 @@
+# CLauncher (Clear Launcher)
+
+Lanzador (pantalla de inicio) para Android, minimalista: oculta los iconos de las apps y deja el móvil limpio. Desde él se elige qué app abrir.
+
+Estado (16/12/2026): fase 0 en marcha (proyecto Android mínimo creado en esta carpeta).
+
+## Decidido por Diego
+
+- Se llama **CLauncher**, de «Clear Launcher».
+- Móvil de prueba: **Redmi Note 13 5G**, HyperOS 2, Android 15.
+- Fase 1 (16/12/2026): buscador fijo arriba; debajo reloj, fecha, favoritas y la lista de todas las apps, que se recorre deslizando hacia abajo. Orden alfabético o por más usadas. Los grupos de apps vienen después.
+- «Más usadas» = tiempo en primer plano de los últimos 7 días, con el permiso «Acceso al uso» (`PACKAGE_USAGE_STATS`), que se pide al elegir ese orden (16/12/2026). Sustituye al contador de veces abierta, que a Diego no le funcionaba bien.
+- CLauncher tiene también icono en la lista de apps, para abrirlo sin ponerlo como inicio. Icono: el D «Punto» (C abierta blanca con punto en el centro, fondo #141414), elegido por Diego el 16/12/2026 entre las propuestas de https://claude.ai/artifact/Wtu8HC8AbjuWYLDhngxPJW. Icono adaptable en `res/drawable/ic_launcher_*.xml`, con versión monocroma.
+- Kotlin nativo y Android 10 (API 29) como mínimo, igual que ControlApps (16/12/2026).
+- Datos solo en el móvil, sin cuentas, sin internet y sin publicidad (16/12/2026).
+- Español e inglés, según el idioma del móvil (16/12/2026).
+- La idea es la misma que Olauncher, pero con un estilo todavía más minimalista.
+- Será configurable: fondo propio, tipo y tamaño de letra, colores, etc.
+- **Primero lo básico**; la personalización viene después.
+- App independiente, pensada para unirse en el futuro con ControlApps (`IA/ControlApps`), por ejemplo mostrando el tiempo de uso y el límite al abrir cada app. No implementar nada de eso sin que Diego lo pida.
+
+## Propuesto, sin confirmar
+
+No darlo por decidido: preguntárselo a Diego.
+
+- Fases:
+  0. Prueba en el Xiaomi de Diego: un lanzador mínimo que se pueda poner como predeterminado. Comprobar que se mantiene tras reiniciar y que funcionan la navegación por gestos y el botón de inicio. Algunas versiones de MIUI y HyperOS limitan los lanzadores de otras marcas.
+  1. Básico: inicio con unas pocas apps favoritas en texto, buscador de todas las apps, ocultar apps, reloj y fecha, tema claro y oscuro, y ajustes.
+  2. Pulido: gestos (deslizar para buscar o abrir apps), renombrar apps, errores.
+  3. Personalización: fondo propio, tipo y tamaño de letra, colores.
+  4. Uso real durante un tiempo.
+  5. Google Play.
+- Estimación (16/12/2026): usable en el móvil de Diego en unos días; publicada en 3 o 4 semanas, sobre todo por la prueba cerrada de Google Play.
+
+## Por decidir
+
+- Qué apps y elementos se ven en la pantalla de inicio, y con qué gestos.
+- Identificador de la app (`applicationId`): de momento `com.clauncher`; no se puede cambiar una vez publicada en Google Play.
+- Antes de publicar, comprobar que el nombre «CLauncher» no lo use ya otra app en Google Play.
+
+## Notas técnicas (comprobar en la documentación oficial)
+
+- Un lanzador es una actividad con `ACTION_MAIN` y la categoría `HOME`. El usuario lo elige en Ajustes como pantalla de inicio.
+- Lista de apps: `LauncherApps` o `PackageManager` con `CATEGORY_LAUNCHER`. Revisar en la política de Google Play si un lanzador necesita `QUERY_ALL_PACKAGES` o si basta con declarar `<queries>`.
+- Actualizar la lista cuando se instala o se desinstala una app.
+- Olauncher es de código abierto, creemos que con licencia GPL-3.0: sirve para ver cómo resuelve algo, pero no copiar su código sin que Diego decida aceptar esa licencia, porque obligaría a publicar CLauncher con la misma.
+- Las cuentas personales de Google Play creadas después del 13/11/2023 necesitan una prueba cerrada con 12 personas durante 14 días seguidos.
+- No pedir permisos que no hagan falta: cuanto menos pida, más fácil la revisión de Google Play y más confianza.
+
+## Estado del código (16/12/2026)
+
+- APK de prueba: `CLauncher-fase1.apk` (fase 0 y primera parte de la fase 1 juntas).
+- Diego ya la usa como pantalla de inicio en su Redmi (funciona en HyperOS 2).
+- `AppStore.kt`: lista de apps, favoritas, nombres propios, apps ocultas, tiempo de uso, orden y búsqueda (sin tildes; busca por el nombre propio y el original). Separado de la interfaz para reutilizarlo con ControlApps.
+- `MainActivity.kt`: buscador arriba («Ir» abre la primera) con el icono de CLauncher pequeño a la derecha; reloj, fecha, favoritas, «A–Z · Más usadas» y lista. Mantener pulsada una app: favoritas, renombrar, ocultar, información. El icono abre un menú: «Apps ocultas» (lista con casillas para ocultar o volver a mostrar) y «Elegir pantalla de inicio». Inicio o atrás vacían el buscador y vuelven arriba.
+- Apps ocultas: no salen en la lista, ni en favoritas, ni al buscar.
+- Probado en el emulador (Android 16): todo lo anterior funciona.
+- En el Redmi (HyperOS 2), el acceso al uso sale como «ajuste restringido» al instalar desde APK: se desbloquea en Ajustes > Aplicaciones > CLauncher > ⋮ > «Permitir ajustes restringidos». Diego lo hizo y funciona. Desde Google Play no pasará.
+- Pendiente en el Redmi Note 13 5G: reinicio, instalar y desinstalar apps, teclado con el buscador, y unos días de uso.
+- Ideas propuestas a Diego, sin decidir: reordenar favoritas, tiempo de uso de hoy junto a cada app, tocar reloj y fecha para abrir alarma y calendario, gestos, grupos de apps, pantalla de ajustes con tema y tamaño de letra.
+- Compilar: `JAVA_HOME` = `C:\Program Files\Android\Android Studio\jbr` y `./gradlew assembleDebug`. Gradle 9.1 y AGP 9.0, con Kotlin integrado en AGP (sin el plugin `kotlin-android`) y sin librerías extra.
+
+## Forma de trabajar
+
+- Idioma y preferencias generales: `~/.claude/CLAUDE.md`.
+
+## Entorno
+
+- Windows 11. Android Studio instalado; SDK en `%LOCALAPPDATA%\Android\Sdk` (plataformas 34 y 36, con emulador).
+- Python 3.14 en `%LOCALAPPDATA%\Python\bin\python`. En Git Bash, `python` a secas abre el alias de Microsoft Store y falla.
+- Lista general de apps e ideas: `C:\Users\diego\OneDrive\Documents\IA\ideas-apps.md`.

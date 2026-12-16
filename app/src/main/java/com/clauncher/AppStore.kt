@@ -1,0 +1,160 @@
+package com.clauncher
+
+import android.Manifest
+import android.app.AppOpsManager
+import android.app.usage.UsageStatsManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Process
+import java.text.Collator
+import java.text.Normalizer
+
+/**
+ * Una app que se puede abrir. `key` identifica la actividad (paquete/clase).
+ * `label` es el nombre que se muestra (el propio o el que puso el usuario).
+ */
+data class AppEntry(val label: String, val originalLabel: String, val component: ComponentName) {
+    val key: String = component.flattenToString()
+    // Se busca por los dos nombres.
+    val searchKey: String = normalize(if (label == originalLabel) label else "$label $originalLabel")
+}
+
+enum class SortMode { ALPHABETICAL, MOST_USED }
+
+/** Quita tildes y pasa a minúsculas, para buscar «camara» y encontrar «Cámara». */
+fun normalize(text: String): String =
+    Normalizer.normalize(text, Normalizer.Form.NFD)
+        .replace(Regex("\\p{Mn}+"), "")
+        .lowercase()
+
+/**
+ * Datos de CLauncher, solo en el móvil: favoritas, orden elegido y tiempo de uso
+ * de cada app. Separado de la interfaz para poder reutilizarlo con ControlApps.
+ */
+class AppStore(private val context: Context) {
+
+    private val prefs = context.getSharedPreferences("clauncher", Context.MODE_PRIVATE)
+    private val names = context.getSharedPreferences("custom_names", Context.MODE_PRIVATE)
+
+    fun loadInstalledApps(): List<AppEntry> {
+        val pm = context.packageManager
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        return pm.queryIntentActivities(intent, 0)
+            .filter { it.activityInfo.packageName != context.packageName }
+            .map {
+                val component = ComponentName(it.activityInfo.packageName, it.activityInfo.name)
+                val original = it.loadLabel(pm).toString()
+                val custom = names.getString(component.flattenToString(), null)
+                AppEntry(custom ?: original, original, component)
+            }
+    }
+
+    // --- Nombres propios ---
+
+    /** Cambia el nombre que se muestra; vacío vuelve al original. */
+    fun rename(app: AppEntry, name: String) {
+        val clean = name.trim()
+        names.edit().apply {
+            if (clean.isEmpty() || clean == app.originalLabel) remove(app.key) else putString(app.key, clean)
+        }.apply()
+    }
+
+    // --- Apps ocultas: no salen en la lista, ni en favoritas, ni al buscar ---
+
+    fun hiddenKeys(): Set<String> = prefs.getStringSet(KEY_HIDDEN, emptySet())!!.toSet()
+
+    fun setHiddenKeys(keys: Set<String>) = prefs.edit().putStringSet(KEY_HIDDEN, keys).apply()
+
+    fun hide(app: AppEntry) = setHiddenKeys(hiddenKeys() + app.key)
+
+    // --- Favoritas, en el orden en que se añadieron ---
+
+    fun favorites(): List<String> =
+        prefs.getString(KEY_FAVORITES, "")!!.split('\n').filter { it.isNotEmpty() }
+
+    fun isFavorite(app: AppEntry) = app.key in favorites()
+
+    fun addFavorite(app: AppEntry) {
+        if (!isFavorite(app)) saveFavorites(favorites() + app.key)
+    }
+
+    fun removeFavorite(app: AppEntry) = saveFavorites(favorites() - app.key)
+
+    private fun saveFavorites(list: List<String>) =
+        prefs.edit().putString(KEY_FAVORITES, list.joinToString("\n")).apply()
+
+    // --- Tiempo de uso (permiso «Acceso al uso», que el usuario activa en Ajustes) ---
+
+    fun hasUsageAccess(): Boolean {
+        val appOps = context.getSystemService(AppOpsManager::class.java)
+        val mode = appOps.unsafeCheckOpNoThrow(
+            AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName
+        )
+        return if (mode == AppOpsManager.MODE_DEFAULT) {
+            context.checkSelfPermission(Manifest.permission.PACKAGE_USAGE_STATS) ==
+                PackageManager.PERMISSION_GRANTED
+        } else {
+            mode == AppOpsManager.MODE_ALLOWED
+        }
+    }
+
+    /** Milisegundos en primer plano de cada paquete en los últimos [USAGE_DAYS] días. */
+    fun usageTimes(): Map<String, Long> {
+        if (!hasUsageAccess()) return emptyMap()
+        val usm = context.getSystemService(UsageStatsManager::class.java)
+        val end = System.currentTimeMillis()
+        val start = end - USAGE_DAYS * 24L * 60 * 60 * 1000
+        return usm.queryAndAggregateUsageStats(start, end)
+            .mapValues { it.value.totalTimeInForeground }
+    }
+
+    // --- Orden ---
+
+    var sortMode: SortMode
+        get() = SortMode.entries.getOrElse(prefs.getInt(KEY_SORT, 0)) { SortMode.ALPHABETICAL }
+        set(value) = prefs.edit().putInt(KEY_SORT, value.ordinal).apply()
+
+    /** Ordena por nombre, o por tiempo de uso y, a igual tiempo, por nombre. */
+    fun sorted(
+        apps: List<AppEntry>,
+        mode: SortMode,
+        usage: Map<String, Long>,
+    ): List<AppEntry> {
+        val collator = Collator.getInstance()
+        val alphabetical = Comparator<AppEntry> { a, b -> collator.compare(a.label, b.label) }
+        return when (mode) {
+            SortMode.ALPHABETICAL -> apps.sortedWith(alphabetical)
+            SortMode.MOST_USED -> apps.sortedWith(
+                compareByDescending<AppEntry> { usage[it.component.packageName] ?: 0L }
+                    .then(alphabetical)
+            )
+        }
+    }
+
+    /** Apps cuyo nombre contiene el texto: primero las que empiezan por él. */
+    fun search(
+        apps: List<AppEntry>,
+        query: String,
+        mode: SortMode,
+        usage: Map<String, Long>,
+    ): List<AppEntry> {
+        val q = normalize(query.trim())
+        if (q.isEmpty()) return emptyList()
+        return sorted(apps.filter { q in it.searchKey }, mode, usage).sortedBy { app ->
+            when {
+                app.searchKey.startsWith(q) -> 0
+                app.searchKey.split(' ').any { it.startsWith(q) } -> 1
+                else -> 2
+            }
+        }
+    }
+
+    private companion object {
+        const val KEY_FAVORITES = "favorites"
+        const val KEY_SORT = "sort_mode"
+        const val KEY_HIDDEN = "hidden"
+        const val USAGE_DAYS = 7
+    }
+}

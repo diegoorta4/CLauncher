@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CLauncher</string>
+    <string name="settings_home">Choose home app</string>
+    <string name="cannot_open">Cannot open this app</string>
+    <string name="search_hint">Search</string>
+    <string name="sort_az">A–Z</string>
+    <string name="sort_used">Most used</string>
+    <string name="add_favorite">Add to favourites</string>
+    <string name="remove_favorite">Remove from favourites</string>
+    <string name="app_info">App info</string>
+    <string name="no_results">No apps found</string>
+    <string name="favorites_empty">Long-press an app to add it to favourites</string>
+    <string name="usage_title">Time spent</string>
+    <string name="usage_message">To sort by the time you spend in each app, CLauncher needs \"Usage access\". In the list that opens, find CLauncher and turn it on. The data never leaves your phone.</string>
+    <string name="usage_grant">Grant access</string>
+    <string name="rename">Rename</string>
+    <string name="rename_hint">Leave empty for the original name</string>
+    <string name="hide">Hide</string>
+    <string name="hidden_apps">Hidden apps</string>
+    <string name="hidden_apps_help">Checked apps are hidden</string>
+    <string name="menu_description">CLauncher menu</string>
+</resources>

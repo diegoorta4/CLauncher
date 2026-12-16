@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_home">Elegir pantalla de inicio</string>
+    <string name="cannot_open">No se puede abrir esta app</string>
+    <string name="search_hint">Buscar</string>
+    <string name="sort_az">A–Z</string>
+    <string name="sort_used">Más usadas</string>
+    <string name="add_favorite">Añadir a favoritas</string>
+    <string name="remove_favorite">Quitar de favoritas</string>
+    <string name="app_info">Información de la app</string>
+    <string name="no_results">No hay apps con ese nombre</string>
+    <string name="favorites_empty">Mantén pulsada una app para añadirla a favoritas</string>
+    <string name="usage_title">Tiempo de uso</string>
+    <string name="usage_message">Para ordenar por el tiempo que pasas en cada app, CLauncher necesita el «Acceso al uso». En la lista que se abre, busca CLauncher y actívalo. Los datos no salen del móvil.</string>
+    <string name="usage_grant">Dar acceso</string>
+    <string name="rename">Renombrar</string>
+    <string name="rename_hint">Déjalo vacío para el nombre original</string>
+    <string name="hide">Ocultar</string>
+    <string name="hidden_apps">Apps ocultas</string>
+    <string name="hidden_apps_help">Las marcadas están ocultas</string>
+    <string name="menu_description">Menú de CLauncher</string>
+</resources>
