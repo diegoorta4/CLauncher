@@ -1,6 +1,6 @@
 # CLauncher
 
-**Clear Launcher**: un lanzador (pantalla de inicio) minimalista para Android. Sin iconos ni ruido: tus apps en texto, un buscador y nada más.
+**Clear Launcher**: un lanzador (pantalla de inicio) minimalista para Android. Sin iconos ni ruido (Si quieres): tus apps en texto, un buscador y nada más. Personaliza a tu gusto
 
 *English below.*
 
