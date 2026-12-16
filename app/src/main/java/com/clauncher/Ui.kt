@@ -110,3 +110,44 @@ fun Context.sectionHeader(label: String): TextView = TextView(this).apply {
     letterSpacing = 0.02f
     setPadding(dp(Ui.ROW_PADDING), dp(22), dp(Ui.ROW_PADDING), dp(8))
 }
+
+/** Inicial de una app dentro de un círculo fino, para las que no traen icono de una tinta. */
+class LetterDrawable(
+    private val letter: String,
+    typeface: Typeface,
+    private val tint: Int,
+    private val stroke: Float,
+) : Drawable() {
+    private val textPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        this.typeface = typeface
+        color = tint
+        textAlign = android.graphics.Paint.Align.CENTER
+    }
+    private val ringPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+        strokeWidth = stroke
+        color = tint
+    }
+
+    override fun draw(canvas: android.graphics.Canvas) {
+        val b = bounds
+        val r = minOf(b.width(), b.height()) / 2f - stroke
+        canvas.drawCircle(b.exactCenterX(), b.exactCenterY(), r, ringPaint)
+        textPaint.textSize = r * 1.1f
+        val y = b.exactCenterY() - (textPaint.descent() + textPaint.ascent()) / 2
+        canvas.drawText(letter, b.exactCenterX(), y, textPaint)
+    }
+
+    override fun setAlpha(alpha: Int) {
+        textPaint.alpha = alpha
+        ringPaint.alpha = alpha
+    }
+
+    override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {
+        textPaint.colorFilter = colorFilter
+        ringPaint.colorFilter = colorFilter
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+}

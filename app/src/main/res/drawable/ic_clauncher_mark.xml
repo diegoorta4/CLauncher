@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icono de CLauncher en trazo fino, para el botón del menú: la C abierta con el punto, recortada del lienzo de 108. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+    <group
+        android:translateX="-34"
+        android:translateY="-34">
+        <path
+            android:pathData="M68.155,44.089 A17.28,17.28 0 1,0 68.155,63.911"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="3.4"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M50.6,54 a3.4,3.4 0 1,0 6.8,0 a3.4,3.4 0 1,0 -6.8,0"
+            android:fillColor="#FFFFFFFF" />
+    </group>
+</vector>

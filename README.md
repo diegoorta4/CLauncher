@@ -4,13 +4,27 @@
 
 *English below.*
 
+## Capturas
+
+<p align="center">
+  <img src="docs/screenshots/inicio.png" width="220" alt="Pantalla de inicio / Home screen">
+  <img src="docs/screenshots/iconos-en-la-lista.png" width="220" alt="Iconos en la lista / Icons in the list">
+  <img src="docs/screenshots/menu.png" width="220" alt="Menú de CLauncher / CLauncher menu">
+  <img src="docs/screenshots/dock-elegir-app.png" width="220" alt="Elegir app del dock / Choose a dock app">
+</p>
+
+Inicio con la hora y la fecha de fondo y el dock abajo · con la opción «Iconos en la lista» · menú de CLauncher · elegir una app para el dock. Capturas del emulador; la app está en desarrollo.
+
 ## Qué hace
 
 - Buscador fijo arriba: escribe unas letras y abre la app con «Ir». No distingue tildes.
-- Reloj, fecha y tus apps favoritas.
+- La hora, grande y estirada, y la fecha, fijas de fondo detrás de la lista.
+- Tus apps favoritas, marcadas con una estrella.
 - Lista de todas las apps, ordenada de la A a la Z o por las más usadas (tiempo de uso de los últimos 7 días).
 - Mantén pulsada una app para añadirla a favoritas, renombrarla, ocultarla o ver su información.
-- Menú en el icono de arriba a la derecha: apps ocultas y elegir pantalla de inicio.
+- Dock fijo abajo con 4 apps que eliges tú (de partida: teléfono, Chrome, WhatsApp y cámara), con iconos minimalistas blancos o los originales.
+- Opción de mostrar un icono minimalista pequeño junto a cada app de la lista.
+- Menú en el icono de arriba a la derecha: apps ocultas, estilo de los iconos y elegir pantalla de inicio.
 - En español e inglés, según el idioma del móvil.
 
 ## Privacidad
@@ -45,13 +59,16 @@ Letra: [Inter](https://github.com/rsms/inter), con licencia SIL Open Font Licens
 
 ## English
 
-**Clear Launcher**: a minimalist home screen for Android. No icons, no clutter: your apps as text, a search bar and nothing else.
+**Clear Launcher**: a minimalist home screen for Android. No clutter: your apps as text, a search bar and nothing else. Screenshots at the top.
 
 - Search bar at the top; "Go" opens the first match. Accent-insensitive.
-- Clock, date and your favourite apps.
+- Big stretched clock and the date, fixed in the background behind the list.
+- Favourite apps, marked with a star.
 - All apps, sorted A–Z or by most used (screen time over the last 7 days).
 - Long-press an app to favourite, rename, hide it or open its info.
-- Menu on the top-right icon: hidden apps and choose home app.
+- Fixed dock at the bottom with 4 apps you choose (Phone, Chrome, WhatsApp and Camera to start), with minimalist white icons or the originals.
+- Optional small minimalist icon next to each app in the list.
+- Menu on the top-right icon: hidden apps, icon style and choose home app.
 - Spanish and English.
 
 No accounts, no internet, no ads; everything stays on the phone. The only special permission is Usage access, and only if you sort by most used. Requires Android 10+. Build with `./gradlew assembleDebug`.

@@ -53,10 +53,35 @@ class AppStore(private val context: Context) {
             }
     }
 
-    // --- Dock: teléfono, Chrome, WhatsApp y cámara, de izquierda a derecha ---
+    // --- Dock: 4 huecos que elige el usuario ---
 
-    /** Las apps del dock en orden; null si no está instalada. */
-    fun dockApps(apps: List<AppEntry>): List<AppEntry?> {
+    /** Las 4 apps del dock en orden; null es un hueco vacío. Sin elegir, las de [defaultDock]. */
+    fun dockSlots(apps: List<AppEntry>): List<AppEntry?> {
+        val saved = prefs.getString(KEY_DOCK, null) ?: return defaultDock(apps)
+        val byKey = apps.associateBy { it.key }
+        return saved.split("\n").take(DOCK_SIZE).map { byKey[it] }
+            .let { it + List(DOCK_SIZE - it.size) { null } }
+    }
+
+    /** Pone [app] en el hueco [index] del dock (null lo deja vacío). */
+    fun setDockSlot(apps: List<AppEntry>, index: Int, app: AppEntry?) {
+        val slots = dockSlots(apps).map { it?.key ?: "" }.toMutableList()
+        slots[index] = app?.key ?: ""
+        prefs.edit().putString(KEY_DOCK, slots.joinToString("\n")).apply()
+    }
+
+    /** Iconos minimalistas (blancos, de una tinta) u originales. */
+    var minimalIcons: Boolean
+        get() = prefs.getBoolean(KEY_MINIMAL_ICONS, true)
+        set(value) = prefs.edit().putBoolean(KEY_MINIMAL_ICONS, value).apply()
+
+    /** Icono minimalista a la derecha de cada app de la lista. */
+    var listIcons: Boolean
+        get() = prefs.getBoolean(KEY_LIST_ICONS, false)
+        set(value) = prefs.edit().putBoolean(KEY_LIST_ICONS, value).apply()
+
+    /** Dock de partida: teléfono, Chrome, WhatsApp y cámara; null si no está instalada. */
+    fun defaultDock(apps: List<AppEntry>): List<AppEntry?> {
         val pm = context.packageManager
         fun byPackage(vararg packages: String?): AppEntry? =
             packages.firstNotNullOfOrNull { p -> apps.firstOrNull { it.component.packageName == p } }
@@ -179,6 +204,10 @@ class AppStore(private val context: Context) {
         const val KEY_FAVORITES = "favorites"
         const val KEY_SORT = "sort_mode"
         const val KEY_HIDDEN = "hidden"
+        const val KEY_DOCK = "dock"
+        const val KEY_MINIMAL_ICONS = "minimal_icons"
+        const val KEY_LIST_ICONS = "list_icons"
+        const val DOCK_SIZE = 4
         const val USAGE_DAYS = 7
     }
 }

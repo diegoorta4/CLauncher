@@ -21,7 +21,11 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.LayerDrawable
 import android.view.HapticFeedbackConstants
 import android.util.TypedValue
 import android.widget.EditText
@@ -58,6 +62,8 @@ class MainActivity : Activity() {
     private lateinit var appList: LinearLayout
     private lateinit var dock: LinearLayout
     private var keyboardOpen = false
+    // Icono de una tinta de cada app (clave de la app); null si no lo trae.
+    private var monoIcons: Map<String, Drawable.ConstantState?> = emptyMap()
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = loadApps()
@@ -258,7 +264,7 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Dock fijo abajo, de cristal, con los iconos de 4 apps (teléfono, Chrome, WhatsApp y cámara). */
+    /** Dock fijo abajo, de cristal, con 4 huecos para las apps que elija el usuario. */
     private fun buildDock(): View {
         dock = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -270,26 +276,104 @@ class MainActivity : Activity() {
         return dock
     }
 
-    /** Rellena el dock con iconos; las apps que no estén instaladas no salen. */
-    private fun fillDock(list: List<Pair<AppEntry, android.graphics.drawable.Drawable>>) {
+    /**
+     * Rellena el dock. Tocar abre la app; mantener pulsado permite cambiarla o quitarla.
+     * Un hueco vacío muestra «+» y al tocarlo se elige la app.
+     */
+    private fun fillDock() {
         dock.removeAllViews()
-        list.forEach { (app, icon) ->
+        store.dockSlots(apps).forEachIndexed { index, app ->
+            val icon = if (app == null) emptySlot() else dockIcon(app)
+            icon.setOnClickListener { if (app == null) chooseDockApp(index) else launch(app) }
+            icon.setOnLongClickListener {
+                it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                if (app == null) chooseDockApp(index) else showDockMenu(index, app)
+                true
+            }
             val cell = FrameLayout(this).apply {
-                addView(ImageView(context).apply {
-                    setImageDrawable(icon)
-                    contentDescription = app.label
-                    background = pressable()
-                    setOnClickListener { launch(app) }
-                    setOnLongClickListener {
-                        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                        showAppMenu(app)
-                        true
-                    }
-                }, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.CENTER))
+                addView(icon, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.CENTER))
             }
             dock.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
         updateDockVisibility()
+    }
+
+    /** Icono de una app: minimalista (blanco sobre círculo de cristal) u original. */
+    private fun dockIcon(app: AppEntry): View {
+        val icon = try {
+            packageManager.getActivityIcon(app.component)
+        } catch (e: Exception) {
+            packageManager.defaultActivityIcon
+        }
+        if (!store.minimalIcons) {
+            return ImageView(this).apply {
+                setImageDrawable(icon)
+                contentDescription = app.label
+            }
+        }
+        // El icono «temático» de una tinta que traen muchas apps (Android 13 o posterior).
+        val mono = if (Build.VERSION.SDK_INT >= 33 && icon is AdaptiveIconDrawable) icon.monochrome else null
+        val circle = rounded(0x1FFFFFFF, 28, Ui.GLASS_BORDER)
+        if (mono != null) {
+            return ImageView(this).apply {
+                // La capa mide 108 dp con el dibujo en el centro: se amplía para que llene el círculo.
+                setImageDrawable(InsetDrawable(mono.mutate().apply { setTint(Ui.TEXT) }, -0.14f))
+                scaleType = ImageView.ScaleType.FIT_XY
+                background = circle
+                contentDescription = app.label
+            }
+        }
+        // Sin icono de una tinta: su inicial, con la misma letra que el resto.
+        return TextView(this).apply {
+            text = app.label.trim().take(1).uppercase()
+            textStyle(22f, 500)
+            gravity = Gravity.CENTER
+            background = circle
+            contentDescription = app.label
+        }
+    }
+
+    private fun emptySlot(): View = TextView(this).apply {
+        text = "+"
+        textStyle(24f, 300, Ui.TEXT_TERTIARY)
+        gravity = Gravity.CENTER
+        background = rounded(0, 28, Ui.GLASS_BORDER)
+        contentDescription = getString(R.string.dock_add)
+    }
+
+    private fun showDockMenu(index: Int, app: AppEntry) {
+        val options = arrayOf(
+            getString(R.string.dock_change), getString(R.string.dock_remove), getString(R.string.app_info)
+        )
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(app.label)
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> chooseDockApp(index)
+                    1 -> {
+                        store.setDockSlot(apps, index, null)
+                        fillDock()
+                    }
+                    2 -> startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                            .setData(Uri.fromParts("package", app.component.packageName, null))
+                    )
+                }
+            }
+            .show()
+    }
+
+    /** Lista de todas las apps para poner una en el hueco [index] del dock. */
+    private fun chooseDockApp(index: Int) {
+        val all = store.sorted(apps, SortMode.ALPHABETICAL, usage)
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(R.string.dock_choose)
+            .setItems(all.map { it.label }.toTypedArray()) { _, i ->
+                store.setDockSlot(apps, index, all[i])
+                fillDock()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     /** El dock se esconde al buscar o con el teclado abierto. */
@@ -320,8 +404,11 @@ class MainActivity : Activity() {
             addView(search, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
             setOnClickListener { search.requestFocus() }
         }
+        // Icono de CLauncher en trazo blanco, sobre un círculo de cristal como el buscador.
         val icon = ImageView(this).apply {
-            setImageResource(R.mipmap.ic_launcher)
+            setImageResource(R.drawable.ic_clauncher_mark)
+            scaleType = ImageView.ScaleType.CENTER
+            background = rounded(Ui.GLASS, 22, Ui.GLASS_BORDER)
             contentDescription = getString(R.string.menu_description)
             setOnClickListener { showLauncherMenu() }
         }
@@ -360,16 +447,18 @@ class MainActivity : Activity() {
     private fun loadApps() {
         Thread {
             val loaded = store.loadInstalledApps()
-            val docked = store.dockApps(loaded).filterNotNull().map { app ->
-                app to (try {
-                    packageManager.getActivityIcon(app.component)
+            val mono = if (Build.VERSION.SDK_INT >= 33) loaded.associate { app ->
+                app.key to try {
+                    (packageManager.getActivityIcon(app.component) as? AdaptiveIconDrawable)
+                        ?.monochrome?.constantState
                 } catch (e: Exception) {
-                    packageManager.defaultActivityIcon
-                })
-            }
+                    null
+                }
+            } else emptyMap()
             runOnUiThread {
                 apps = loaded
-                fillDock(docked)
+                monoIcons = mono
+                fillDock()
                 refresh()
             }
         }.start()
@@ -480,11 +569,11 @@ class MainActivity : Activity() {
     /** Tarjeta de apps; con [stars], las favoritas llevan una estrella a la derecha. */
     private fun appCard(list: List<AppEntry>, stars: Boolean = true) = groupCard(list.map { app ->
         rowText(app.label).apply {
-            if (stars && store.isFavorite(app)) {
-                setCompoundDrawablesRelativeWithIntrinsicBounds(
-                    null, null, getDrawable(R.drawable.ic_star)!!.mutate().apply { alpha = 170 }, null
-                )
-            }
+            val star = if (stars && store.isFavorite(app))
+                getDrawable(R.drawable.ic_star)!!.mutate().apply { alpha = 170 } else null
+            val icon = if (store.listIcons) listIcon(app) else null
+            setCompoundDrawablesRelative(null, null, endDrawable(star, icon), null)
+            compoundDrawablePadding = dp(12)
             background = pressable()
             setOnClickListener { launch(app) }
             setOnLongClickListener {
@@ -494,6 +583,33 @@ class MainActivity : Activity() {
             }
         }
     })
+
+    /** Icono pequeño de una tinta, en blanco; si la app no lo trae, su inicial en un círculo. */
+    private fun listIcon(app: AppEntry): Drawable {
+        val mono = monoIcons[app.key]?.newDrawable(resources)?.mutate()
+        if (mono != null) {
+            mono.setTint(Ui.TEXT_SECONDARY)
+            // La capa mide 108 dp con el dibujo en el centro: se amplía para que se vea a buen tamaño.
+            return InsetDrawable(mono, -0.36f)
+        }
+        return LetterDrawable(app.label.trim().take(1).uppercase(), font(500), Ui.TEXT_SECONDARY, dpf(1.2f))
+    }
+
+    /** Junta la estrella y el icono a la derecha de la fila (cualquiera puede faltar). */
+    private fun endDrawable(star: Drawable?, icon: Drawable?): Drawable? {
+        val iconSize = dp(26)
+        val starSize = dp(16)
+        val gap = dp(12)
+        if (icon == null) return star?.apply { setBounds(0, 0, starSize, starSize) }
+        if (star == null) return icon.apply { setBounds(0, 0, iconSize, iconSize) }
+        return LayerDrawable(arrayOf(star, icon)).apply {
+            setLayerSize(0, starSize, starSize)
+            setLayerGravity(0, Gravity.START or Gravity.CENTER_VERTICAL)
+            setLayerSize(1, iconSize, iconSize)
+            setLayerGravity(1, Gravity.END or Gravity.CENTER_VERTICAL)
+            setBounds(0, 0, starSize + gap + iconSize, iconSize)
+        }
+    }
 
     private fun hintRow(message: String) = rowText(message, 15f, Ui.TEXT_TERTIARY).apply {
         maxLines = 3
@@ -580,12 +696,25 @@ class MainActivity : Activity() {
 
     /** Menú del icono de CLauncher. */
     private fun showLauncherMenu() {
-        val options = arrayOf(getString(R.string.hidden_apps), getString(R.string.settings_home))
+        val options = arrayOf(
+            getString(R.string.hidden_apps),
+            getString(if (store.minimalIcons) R.string.icons_minimal else R.string.icons_original),
+            getString(if (store.listIcons) R.string.list_icons_on else R.string.list_icons_off),
+            getString(R.string.settings_home)
+        )
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setItems(options) { _, which ->
                 when (which) {
                     0 -> showHiddenAppsDialog()
-                    1 -> startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+                    1 -> {
+                        store.minimalIcons = !store.minimalIcons
+                        fillDock()
+                    }
+                    2 -> {
+                        store.listIcons = !store.listIcons
+                        refresh()
+                    }
+                    3 -> startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
                 }
             }
             .show()

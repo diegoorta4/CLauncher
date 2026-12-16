@@ -20,4 +20,12 @@
     <string name="hidden_apps_help">Las marcadas están ocultas</string>
     <string name="menu_description">Menú de CLauncher</string>
     <string name="favorites_title">Favoritas</string>
+    <string name="dock_add">Añadir una app al dock</string>
+    <string name="dock_change">Cambiar app</string>
+    <string name="dock_remove">Quitar del dock</string>
+    <string name="dock_choose">Elige una app para el dock</string>
+    <string name="icons_minimal">Iconos del dock: minimalistas</string>
+    <string name="icons_original">Iconos del dock: originales</string>
+    <string name="list_icons_on">Iconos en la lista: sí</string>
+    <string name="list_icons_off">Iconos en la lista: no</string>
 </resources>

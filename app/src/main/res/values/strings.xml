@@ -21,4 +21,12 @@
     <string name="hidden_apps_help">Checked apps are hidden</string>
     <string name="menu_description">CLauncher menu</string>
     <string name="favorites_title">Favourites</string>
+    <string name="dock_add">Add an app to the dock</string>
+    <string name="dock_change">Change app</string>
+    <string name="dock_remove">Remove from dock</string>
+    <string name="dock_choose">Choose an app for the dock</string>
+    <string name="icons_minimal">Dock icons: minimalist</string>
+    <string name="icons_original">Dock icons: original</string>
+    <string name="list_icons_on">Icons in the list: on</string>
+    <string name="list_icons_off">Icons in the list: off</string>
 </resources>
