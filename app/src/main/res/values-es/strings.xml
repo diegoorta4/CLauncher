@@ -38,4 +38,16 @@
     <string name="icon_letter">Inicial</string>
     <string name="icon_lines">Iconos de línea</string>
     <string name="general">General</string>
+    <string name="app_view">Vista de apps</string>
+    <string name="view_list">Lista</string>
+    <string name="view_grid">Cuadrícula (4 por fila)</string>
+    <string name="grid_minimal">Iconos minimalistas en la cuadrícula</string>
+    <string name="app_view_footer">La cuadrícula muestra tus apps como iconos, igual que un móvil normal. Si quitas los iconos minimalistas, usa el icono original de cada app.</string>
+    <string name="packs_bundled">Incluidos en CLauncher</string>
+    <string name="packs_installed">Instalados</string>
+    <string name="packs_credits">Arcticons, de Arcticons Team (iconos con licencia CC BY-SA 4.0). Lawnicons, de Lawnchair (Apache 2.0). Los logotipos son de sus dueños.</string>
+    <string name="icon_from_pack">Para esta app</string>
+    <string name="icon_search">Buscar en los paquetes</string>
+    <string name="icon_search_hint">p. ej. crown, game, music</string>
+    <string name="uninstall">Desinstalar</string>
 </resources>

@@ -7,6 +7,9 @@
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
 
+    <!-- Abrir la pantalla del sistema para desinstalar una app (el usuario lo confirma allí). -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
     <!-- Ver las apps que se pueden abrir, sin pedir QUERY_ALL_PACKAGES -->
     <queries>
         <intent>

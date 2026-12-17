@@ -94,6 +94,16 @@ class AppStore(private val context: Context) {
     fun setCustomIcon(app: AppEntry, name: String?) =
         iconPrefs.edit().apply { if (name == null) remove(app.key) else putString(app.key, name) }.apply()
 
+    /** Apps en cuadrícula de 4 por fila, como un móvil normal, en vez de en lista. */
+    var gridView: Boolean
+        get() = prefs.getBoolean(KEY_GRID_VIEW, false)
+        set(value) = prefs.edit().putBoolean(KEY_GRID_VIEW, value).apply()
+
+    /** En la cuadrícula, iconos minimalistas (de partida) u originales. */
+    var gridMinimal: Boolean
+        get() = prefs.getBoolean(KEY_GRID_MINIMAL, true)
+        set(value) = prefs.edit().putBoolean(KEY_GRID_MINIMAL, value).apply()
+
     fun defaultDock(apps: List<AppEntry>): List<AppEntry?> {
         val pm = context.packageManager
         fun byPackage(vararg packages: String?): AppEntry? =
@@ -223,6 +233,8 @@ class AppStore(private val context: Context) {
         const val KEY_ICON_PACK = "icon_pack"
         const val DOCK_SIZE = 4
         const val ICON_LETTER = "letter"
+        const val KEY_GRID_VIEW = "grid_view"
+        const val KEY_GRID_MINIMAL = "grid_minimal"
         const val USAGE_DAYS = 7
     }
 }

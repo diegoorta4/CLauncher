@@ -39,4 +39,16 @@
     <string name="icon_letter">Initial</string>
     <string name="icon_lines">Line icons</string>
     <string name="general">General</string>
+    <string name="app_view">App view</string>
+    <string name="view_list">List</string>
+    <string name="view_grid">Grid (4 per row)</string>
+    <string name="grid_minimal">Minimalist icons in the grid</string>
+    <string name="app_view_footer">The grid shows your apps as icons, like a regular phone. With minimalist icons off, it uses each app\'s original icon.</string>
+    <string name="packs_bundled">Included in CLauncher</string>
+    <string name="packs_installed">Installed</string>
+    <string name="packs_credits">Arcticons, by Arcticons Team (icons under CC BY-SA 4.0). Lawnicons, by Lawnchair (Apache 2.0). Logos belong to their owners.</string>
+    <string name="icon_from_pack">For this app</string>
+    <string name="icon_search">Search the icon packs</string>
+    <string name="icon_search_hint">e.g. crown, game, music</string>
+    <string name="uninstall">Uninstall</string>
 </resources>

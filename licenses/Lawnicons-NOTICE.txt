@@ -1,0 +1,9 @@
+Lawnicons
+https://github.com/LawnchairLauncher/lawnicons
+Copyright (c) Lawnchair and contributors. Licensed under the Apache License 2.0
+(see Lawnicons-Apache-2.0.txt).
+
+Changes made by CLauncher: the SVG files were converted to a compact text format
+(shapes turned into paths, coordinates rounded to one decimal) so they can be
+drawn by the app. Only the icons are included.
+Trademarks and logos shown in the icons belong to their respective owners.

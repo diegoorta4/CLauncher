@@ -27,6 +27,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 - Paquetes de iconos de Google Play (formato ADW/Nova): si se elige uno, sus iconos se usan en blanco.
 - Configuración en el menú de CLauncher, con el apartado «Iconos»: estilo del dock, iconos en la lista y paquete de iconos.
 - «Cambiar icono» al mantener pulsada una app (o en el dock): automático, inicial o uno de 37 iconos de línea de CLauncher (mando, corona, rayo, trofeo, estrella, corazón, carrito, globo…).
+- «Desinstalar» en el menú de mantener pulsada una app, en rojo como en iOS (no sale en las apps de sistema). Abre la confirmación de Android; la lista se actualiza sola.
+- Vista de apps en cuadrícula, 4 por fila, como un móvil normal (Configuración > Vista de apps): cuadrados de cristal claro con el icono minimalista en blanco y el nombre debajo; también con los iconos originales. La lista sigue siendo la vista de partida.
+- Dos paquetes de iconos incluidos, sin activar: Arcticons (iconos de línea blancos, CC BY-SA 4.0) y Lawnicons (Apache 2.0). Se eligen en Configuración > Iconos > Paquete de iconos, o app por app en «Cambiar icono», que ahora enseña el icono de esa app en cada paquete y permite buscar entre los más de 27 000 iconos.
 - Los juegos cuyo icono no se puede pasar a blanco (como Brawl Stars o Clash Royale) llevan un mando en vez de la inicial.
 
 ## [0.1.0] - 2026-12-16

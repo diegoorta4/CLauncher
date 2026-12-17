@@ -1,0 +1,15 @@
+Arcticons
+https://github.com/Arcticons-Team/Arcticons
+Copyright (c) Arcticons Team and contributors.
+
+The Arcticons icons included in CLauncher (app/src/main/assets/packs/arcticons)
+are licensed under the Creative Commons Attribution-ShareAlike 4.0 International
+licence (CC BY-SA 4.0): https://creativecommons.org/licenses/by-sa/4.0/
+
+Changes made by CLauncher: the SVG files were converted to a compact text format
+(shapes turned into paths, coordinates rounded to one decimal) so they can be
+drawn by the app. These converted icons are shared under the same licence,
+CC BY-SA 4.0.
+
+Only the icons are included. No Arcticons app code (GPL-3.0) is used.
+Trademarks and logos shown in the icons belong to their respective owners.

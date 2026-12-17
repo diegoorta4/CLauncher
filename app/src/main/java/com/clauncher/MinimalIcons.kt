@@ -30,11 +30,13 @@ object MinimalIcons {
 
     private const val SIZE = 256   // px a los que se dibuja el icono para analizarlo
 
-    fun make(context: Context, component: ComponentName, pack: IconPack?, custom: String? = null): Bitmap? = try {
+    fun make(context: Context, component: ComponentName, pack: IconSource?, custom: String? = null): Bitmap? = try {
         when (custom) {
             AppStore.ICON_LETTER -> null
             null -> automatic(context, component, pack)
-            else -> BuiltInIcons.byName(custom)?.let { builtIn(context, it) } ?: automatic(context, component, pack)
+            else -> (if (':' in custom) BundledPacks.icon(context, custom)?.let { fromPack(it) }
+                else BuiltInIcons.byName(custom)?.let { builtIn(context, it) })
+                ?: automatic(context, component, pack)
         }
     } catch (e: Exception) {
         null
@@ -42,9 +44,12 @@ object MinimalIcons {
 
     private fun builtIn(context: Context, id: Int) = glyphFromAlpha(render(context.getDrawable(id)!!), true)
 
-    private fun automatic(context: Context, component: ComponentName, pack: IconPack?): Bitmap? =
-        pack?.drawableFor(component)?.let { render(it) }
-            ?.let { glyphFromAlpha(it, false) ?: glyphFromColors(it) ?: glyphFromAlpha(it, true) }
+    /** Icono de un paquete: dibujo sobre transparente o, si trae fondo, separado del fondo. */
+    private fun fromPack(d: Drawable): Bitmap? = render(d)
+        .let { glyphFromAlpha(it, false) ?: glyphFromColors(it) ?: glyphFromAlpha(it, true) }
+
+    private fun automatic(context: Context, component: ComponentName, pack: IconSource?): Bitmap? =
+        pack?.drawableFor(component)?.let { fromPack(it) }
             ?: run {
                 val icon = context.packageManager.getActivityIcon(component)
                 val adaptive = icon as? AdaptiveIconDrawable
@@ -179,12 +184,12 @@ object MinimalIcons {
 }
 
 /** Paquete de iconos de Google Play (formato de ADW/Nova: archivo appfilter.xml). */
-class IconPack(private val pm: PackageManager, val packageName: String) {
+class IconPack(private val pm: PackageManager, val packageName: String) : IconSource {
 
     private val res: Resources = pm.getResourcesForApplication(packageName)
     private val map: Map<String, String> = parseAppFilter()
 
-    fun drawableFor(component: ComponentName): Drawable? {
+    override fun drawableFor(component: ComponentName): Drawable? {
         val name = map["ComponentInfo{${component.packageName}/${component.className}}"] ?: return null
         val id = res.getIdentifier(name, "drawable", packageName)
         return if (id == 0) null else res.getDrawable(id, null)
@@ -218,8 +223,11 @@ class IconPack(private val pm: PackageManager, val packageName: String) {
                 .associate { it.activityInfo.packageName to it.loadLabel(pm).toString() }
         }
 
-        fun load(context: Context, packageName: String?): IconPack? = try {
-            packageName?.let { IconPack(context.packageManager, it) }
+        /** El paquete elegido: uno instalado o uno incluido («bundled:arcticons»). */
+        fun load(context: Context, packageName: String?): IconSource? = try {
+            if (packageName != null && packageName.startsWith(BundledPacks.PREFIX))
+                BundledPacks.get(context, packageName.removePrefix(BundledPacks.PREFIX))
+            else packageName?.let { IconPack(context.packageManager, it) }
         } catch (e: Exception) {
             null   // desinstalado o con un formato que no se entiende
         }

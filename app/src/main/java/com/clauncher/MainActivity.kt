@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -519,7 +520,7 @@ class MainActivity : Activity() {
             appList.addView(spacer(12))
             appList.addView(
                 if (results.isEmpty()) groupCard(listOf(hintRow(getString(R.string.no_results))))
-                else appCard(results)
+                else appsView(results)
             )
             return
         }
@@ -529,7 +530,7 @@ class MainActivity : Activity() {
         favoritesList.removeAllViews()
         favoritesList.addView(
             if (favorites.isEmpty()) groupCard(listOf(hintRow(getString(R.string.favorites_empty))))
-            else appCard(favorites)
+            else appsView(favorites)
         )
 
         val mode = currentSort()
@@ -539,7 +540,11 @@ class MainActivity : Activity() {
         sortUsed.setTextColor(if (mode == SortMode.MOST_USED) Ui.TEXT else Ui.TEXT_SECONDARY)
 
         val sorted = store.sorted(apps, mode, usage)
-        if (mode == SortMode.ALPHABETICAL) {
+        if (store.gridView) {
+            // En cuadrícula, todas seguidas, como en un móvil normal.
+            appList.addView(spacer(18))
+            appList.addView(appGrid(sorted))
+        } else if (mode == SortMode.ALPHABETICAL) {
             // Agrupadas por inicial, como los contactos.
             sorted.groupBy { initial(it.label) }.forEach { (letter, group) ->
                 appList.addView(sectionHeader(letter))
@@ -554,6 +559,80 @@ class MainActivity : Activity() {
     private fun initial(label: String): String {
         val c = normalize(label).firstOrNull()?.uppercaseChar() ?: return "#"
         return if (c.isLetter()) c.toString() else "#"
+    }
+
+    /** Las apps en lista (tarjeta) o en cuadrícula, según la configuración. */
+    private fun appsView(list: List<AppEntry>): View = if (store.gridView) appGrid(list) else appCard(list)
+
+    /** Cuadrícula de 4 por fila: icono con su nombre debajo, como la pantalla de inicio del iPhone. */
+    private fun appGrid(list: List<AppEntry>): View {
+        val columns = 4
+        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        list.chunked(columns).forEach { chunk ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            chunk.forEach { app ->
+                row.addView(gridCell(app), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            }
+            repeat(columns - chunk.size) {
+                row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+            }
+            grid.addView(row, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(14) })
+        }
+        return grid
+    }
+
+    private fun gridCell(app: AppEntry): View {
+        val size = dp(62)
+        val tile: View = if (!store.gridMinimal) {
+            ImageView(this).apply { setImageDrawable(originalIcon(app)) }
+        } else {
+            // Cuadrado de cristal claro con el icono blanco, como el ejemplo de iOS.
+            val bg = rounded(0x33FFFFFF, 17, 0x40FFFFFF)
+            glyphs[app.key]?.let { glyph ->
+                ImageView(this).apply {
+                    setImageDrawable(BitmapDrawable(resources, glyph).apply { setTint(Ui.TEXT) })
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    setPadding(dp(16), dp(16), dp(16), dp(16))
+                    background = bg
+                }
+            } ?: TextView(this).apply {
+                text = app.label.trim().take(1).uppercase()
+                textStyle(26f, 500)
+                gravity = Gravity.CENTER
+                background = bg
+            }
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(0, dp(4), 0, dp(4))
+            background = pressable()
+            contentDescription = app.label
+            addView(tile, LinearLayout.LayoutParams(size, size))
+            addView(TextView(context).apply {
+                text = app.label
+                textStyle(12f, 500)
+                setShadowLayer(dpf(3f), 0f, dpf(1f), 0x80000000.toInt())
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                gravity = Gravity.CENTER
+                setPadding(dp(4), dp(6), dp(4), 0)
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            setOnClickListener { launch(app) }
+            setOnLongClickListener {
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                showAppMenu(this, app)
+                true
+            }
+        }
+    }
+
+    private fun originalIcon(app: AppEntry): Drawable = try {
+        packageManager.getActivityIcon(app.component)
+    } catch (e: Exception) {
+        packageManager.defaultActivityIcon
     }
 
     /** Tarjeta de apps; con [stars], las favoritas llevan una estrella a la derecha. */
@@ -643,7 +722,29 @@ class MainActivity : Activity() {
                 refresh()
             },
             MenuItem(getString(R.string.app_info), R.drawable.ic_menu_info) { showAppInfo(app) },
+        ) + listOfNotNull(
+            if (canUninstall(app)) MenuItem(getString(R.string.uninstall), R.drawable.ic_menu_trash, destructive = true) {
+                uninstall(app)
+            } else null
         ))
+    }
+
+    /** Las apps de sistema no se pueden desinstalar; las demás sí. */
+    private fun canUninstall(app: AppEntry): Boolean = try {
+        val info = packageManager.getApplicationInfo(app.component.packageName, 0)
+        info.flags and ApplicationInfo.FLAG_SYSTEM == 0 && app.component.packageName != packageName
+    } catch (e: Exception) {
+        false
+    }
+
+    /** Abre la confirmación del sistema; al desinstalarse, la lista se actualiza sola. */
+    @Suppress("DEPRECATION")
+    private fun uninstall(app: AppEntry) {
+        try {
+            startActivity(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", app.component.packageName, null)))
+        } catch (e: Exception) {
+            showAppInfo(app)
+        }
     }
 
     private fun showRenameDialog(app: AppEntry) {
@@ -693,6 +794,10 @@ class MainActivity : Activity() {
         val s = IosSettings(this)
         s.push(getString(R.string.settings)) { page ->
             page.group()
+            page.nav(getString(R.string.app_view), R.drawable.ic_menu_grid,
+                getString(if (store.gridView) R.string.view_grid else R.string.view_list).substringBefore(" (")) {
+                s.push(getString(R.string.app_view)) { appViewPage(s, it) }
+            }
             page.nav(getString(R.string.settings_icons), R.drawable.ic_menu_icons) {
                 s.push(getString(R.string.settings_icons)) { iconsPage(s, it) }
             }
@@ -703,6 +808,36 @@ class MainActivity : Activity() {
             page.group()
             page.nav(getString(R.string.settings_home), R.drawable.ic_menu_home) { openHomeSettings() }
         }
+    }
+
+    private fun appViewPage(s: IosSettings, page: IosSettings.Page) {
+        page.group()
+        page.choice(getString(R.string.view_list), !store.gridView) {
+            store.gridView = false
+            refresh()
+            s.refresh()
+        }
+        page.choice(getString(R.string.view_grid), store.gridView) {
+            store.gridView = true
+            refresh()
+            s.refresh()
+        }
+        if (store.gridView) {
+            page.group()
+            page.toggle(getString(R.string.grid_minimal), null, store.gridMinimal) {
+                store.gridMinimal = it
+                refresh()
+            }
+        }
+        page.footer(getString(R.string.app_view_footer))
+    }
+
+    /** Nombre del paquete de iconos elegido, incluido o instalado. */
+    private fun packLabel(id: String?): String = when {
+        id == null -> getString(R.string.icon_pack_none)
+        id.startsWith(BundledPacks.PREFIX) ->
+            BundledPacks.all.firstOrNull { BundledPacks.PREFIX + it.id == id }?.label ?: id
+        else -> IconPack.installed(this)[id] ?: getString(R.string.icon_pack_none)
     }
 
     private fun iconsPage(s: IosSettings, page: IosSettings.Page) {
@@ -717,8 +852,7 @@ class MainActivity : Activity() {
         }
         page.footer(getString(R.string.icons_footer))
         page.group()
-        val packName = store.iconPack?.let { IconPack.installed(this)[it] } ?: getString(R.string.icon_pack_none)
-        page.nav(getString(R.string.icon_pack), null, packName) {
+        page.nav(getString(R.string.icon_pack), null, packLabel(store.iconPack)) {
             s.push(getString(R.string.icon_pack)) { iconPackPage(s, it) }
         }
     }
@@ -732,6 +866,17 @@ class MainActivity : Activity() {
             loadApps()
             s.refresh()
         }
+        page.group(getString(R.string.packs_bundled))
+        BundledPacks.all.forEach { pack ->
+            val id = BundledPacks.PREFIX + pack.id
+            page.choice(pack.label, store.iconPack == id) {
+                store.iconPack = id
+                loadApps()
+                s.refresh()
+            }
+        }
+        page.footer(getString(R.string.packs_credits))
+        page.group(getString(R.string.packs_installed))
         packs.forEach { pack ->
             page.choice(pack.value, store.iconPack == pack.key) {
                 store.iconPack = pack.key
@@ -768,24 +913,82 @@ class MainActivity : Activity() {
             page.group(getString(R.string.change_icon))
             page.choice(getString(R.string.icon_auto), current == null) { pick(null) }
             page.choice(getString(R.string.icon_letter), current == AppStore.ICON_LETTER) { pick(AppStore.ICON_LETTER) }
+            // El icono de esta app en cada paquete incluido, si lo tiene.
+            val matches = BundledPacks.all.mapNotNull { info ->
+                val pack = BundledPacks.get(this, info.id) ?: return@mapNotNull null
+                val name = pack.nameFor(app.component) ?: return@mapNotNull null
+                pack.icon(name)?.let { "${info.id}:$name" to it }
+            }
+            if (matches.isNotEmpty()) {
+                page.group(getString(R.string.icon_from_pack))
+                page.add(iconGrid(matches, current) { pick(it) })
+                page.footer(matches.joinToString(" · ") { m ->
+                    BundledPacks.all.first { it.id == m.first.substringBefore(':') }.label
+                })
+            }
+            page.group(getString(R.string.icon_search))
+            page.add(packSearch(current) { pick(it) })
             page.group(getString(R.string.icon_lines))
-            page.add(iconGrid(current) { pick(it) })
+            page.add(iconGrid(BuiltInIcons.all.map { it.first to getDrawable(it.second)!! }, current) { pick(it) })
         }
     }
 
-    /** Rejilla de iconos de línea, cinco por fila; el elegido, con fondo. */
-    private fun iconGrid(selected: String?, onPick: (String) -> Unit): View {
+    /** Buscador de iconos en los paquetes incluidos; enseña hasta 20 de cada uno. */
+    private fun packSearch(selected: String?, onPick: (String) -> Unit): View {
+        val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val input = EditText(this).apply {
+            hint = getString(R.string.icon_search_hint)
+            textStyle(16f)
+            setHintTextColor(Ui.TEXT_TERTIARY)
+            background = null
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+        }
+        var pending: Runnable? = null
+        input.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                pending?.let { input.removeCallbacks(it) }
+                pending = Runnable {
+                    results.removeAllViews()
+                    val q = s.toString()
+                    BundledPacks.all.forEach { info ->
+                        val pack = BundledPacks.get(this@MainActivity, info.id) ?: return@forEach
+                        val found = pack.search(q, 20).mapNotNull { n -> pack.icon(n)?.let { "${info.id}:$n" to it } }
+                        if (found.isNotEmpty()) {
+                            results.addView(TextView(this@MainActivity).apply {
+                                text = info.label
+                                textStyle(13f, 400, Ui.TEXT_TERTIARY)
+                                setPadding(dp(16), dp(8), dp(16), 0)
+                            })
+                            results.addView(iconGrid(found, selected, onPick))
+                        }
+                    }
+                }.also { input.postDelayed(it, 250) }
+            }
+        })
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(input)
+            addView(results)
+        }
+    }
+
+    /** Rejilla de iconos, cinco por fila; el elegido, con fondo. */
+    private fun iconGrid(icons: List<Pair<String, Drawable>>, selected: String?, onPick: (String) -> Unit): View {
         val columns = 5
         val grid = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(8), dp(8), dp(8), dp(8))
         }
-        BuiltInIcons.all.chunked(columns).forEach { chunk ->
+        icons.chunked(columns).forEach { chunk ->
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            chunk.forEach { (name, id) ->
+            chunk.forEach { (name, drawable) ->
                 row.addView(FrameLayout(this).apply {
                     addView(ImageView(context).apply {
-                        setImageResource(id)
+                        setImageDrawable(drawable)
                         setPadding(dp(12), dp(12), dp(12), dp(12))
                         background = if (name == selected) rounded(Ios.ICON_TILE, 14) else pressable()
                         imageAlpha = if (name == selected) 255 else 210

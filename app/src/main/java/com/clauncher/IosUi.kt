@@ -38,9 +38,11 @@ object Ios {
     const val HAIRLINE = 0x2EFFFFFF
     const val SWITCH_ON = 0xFF34C759.toInt()      // verde de los interruptores
     const val SWITCH_OFF = 0x3DFFFFFF
+    const val DESTRUCTIVE = 0xFFFF453A.toInt()     // rojo de iOS en modo oscuro
 }
 
-class MenuItem(val label: String, val icon: Int, val action: () -> Unit)
+/** Opción de menú; [destructive] la pinta en rojo, como «Eliminar app» en iOS. */
+class MenuItem(val label: String, val icon: Int, val destructive: Boolean = false, val action: () -> Unit)
 
 /**
  * Menú desplegable bajo [anchor] (o encima, si abajo no cabe): texto a la
@@ -66,12 +68,13 @@ fun Activity.showIosMenu(anchor: View, items: List<MenuItem>) {
             background = pressable()
             addView(TextView(context).apply {
                 text = item.label
-                textStyle(16f, 400)
+                textStyle(16f, 400, if (item.destructive) Ios.DESTRUCTIVE else Ui.TEXT)
                 maxLines = 1
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(ImageView(context).apply {
                 setImageResource(item.icon)
                 imageAlpha = 230
+                if (item.destructive) setColorFilter(Ios.DESTRUCTIVE)
             }, LinearLayout.LayoutParams(dp(20), dp(20)))
             setOnClickListener {
                 dialog.dismiss()
