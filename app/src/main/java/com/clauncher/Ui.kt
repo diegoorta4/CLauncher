@@ -151,3 +151,68 @@ class LetterDrawable(
     @Deprecated("Deprecated in Java")
     override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
 }
+
+/** Colores de la pantalla de inicio al estilo del iPhone: cristal claro sobre el fondo. */
+object Home {
+    const val GLASS_TOP = 0x3DFFFFFF       // cristal del dock y la cápsula: arriba 24 %
+    const val GLASS_BOTTOM = 0x24FFFFFF    // abajo 14 %
+    const val GLASS_EDGE = 0x33FFFFFF      // borde de luz
+    const val GLASS_FILL = 0x14FFFFFF      // cristal líquido: relleno casi transparente (8 %)
+    const val FOLDER_TILE = 0x24FFFFFF     // icono de carpeta (14 %)
+    const val FOLDER_BOX = 0x17FFFFFF      // caja de la carpeta abierta (9 %)
+    const val FOLDER_DIM = 0x14000000      // oscurecido detrás de la carpeta
+    const val GLASS = 0x40FFFFFF                    // dock y cápsula de búsqueda
+    const val GLASS_BORDER = 0x40FFFFFF
+    const val TILE = 0x38FFFFFF                     // cuadrado de los iconos minimalistas
+    const val SEARCH_DIM = 0x8C000000.toInt()       // oscurece el fondo al buscar
+}
+
+/**
+ * Cristal líquido, como el «Liquid Glass» de iOS 26: casi transparente, con un brillo
+ * suave arriba y un borde de luz que es más intenso en la esquina de arriba a la
+ * izquierda y en la de abajo a la derecha, como un cristal grueso que recoge la luz.
+ */
+class LiquidGlassDrawable(
+    private val radius: Float,
+    private val fill: Int = 0x14FFFFFF,
+    private val edgeWidth: Float = 2.5f,
+) : android.graphics.drawable.Drawable() {
+    private val fillPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val shinePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val edgePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+    }
+    private val rect = android.graphics.RectF()
+    private val path = android.graphics.Path()
+
+    override fun onBoundsChange(bounds: android.graphics.Rect) {
+        val w = bounds.width().toFloat(); val h = bounds.height().toFloat()
+        rect.set(bounds)
+        fillPaint.color = fill
+        shinePaint.shader = android.graphics.LinearGradient(0f, bounds.top.toFloat(), 0f, bounds.top + h * 0.55f,
+            0x2EFFFFFF, 0x00FFFFFF, android.graphics.Shader.TileMode.CLAMP)
+        edgePaint.strokeWidth = edgeWidth
+        edgePaint.shader = android.graphics.LinearGradient(bounds.left.toFloat(), bounds.top.toFloat(),
+            bounds.left + w, bounds.top + h,
+            intArrayOf(0xB3FFFFFF.toInt(), 0x1FFFFFFF, 0x14FFFFFF, 0x66FFFFFF),
+            floatArrayOf(0f, 0.35f, 0.65f, 1f), android.graphics.Shader.TileMode.CLAMP)
+        path.reset()
+        path.addRoundRect(rect, radius, radius, android.graphics.Path.Direction.CW)
+    }
+
+    override fun draw(canvas: android.graphics.Canvas) {
+        canvas.drawPath(path, fillPaint)
+        canvas.drawPath(path, shinePaint)
+        val inset = edgeWidth / 2
+        val r = android.graphics.RectF(rect.left + inset, rect.top + inset, rect.right - inset, rect.bottom - inset)
+        canvas.drawRoundRect(r, radius - inset, radius - inset, edgePaint)
+    }
+
+    // Para que el difuminado de Android detrás de la ventana siga la forma redondeada.
+    override fun getOutline(outline: android.graphics.Outline) = outline.setRoundRect(bounds, radius)
+
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
+    @Deprecated("Obligatorio en Drawable")
+    override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+}

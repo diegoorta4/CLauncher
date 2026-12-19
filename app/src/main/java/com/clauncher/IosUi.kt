@@ -266,6 +266,9 @@ class IosSettings(private val activity: Activity) {
         }
         private var group: LinearLayout? = null
 
+        /** Barra fija abajo (por ejemplo, acciones de una selección). */
+        var bottom: View? = null
+
         /** Empieza un grupo (tarjeta); [header] es el título pequeño de encima. */
         fun group(header: String? = null) {
             header?.let {
@@ -412,6 +415,7 @@ class IosSettings(private val activity: Activity) {
                     overScrollMode = View.OVER_SCROLL_NEVER
                     addView(column)
                 }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+                this@Page.bottom?.let { addView(it, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT) }
             }
         }
     }
